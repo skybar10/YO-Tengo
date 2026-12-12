@@ -1,0 +1,320 @@
+YO-Tengo 2.0.2 · Ni_cO
+======================
+
+Música libre y tu propio material, en tu compu.
+Gratis y de código abierto (GPL v3). Esa licencia es la de la app. Lo que
+bajás lo podés usar según la licencia de cada obra (por ejemplo, un sonido
+CC0 o BY sirve para un video que monetizás; uno NC, no).
+
+
+CÓMO SE USA
+
+La primera vez
+  Al abrir la app por primera vez aparecen, una por vez: la licencia, de
+  dónde sale lo que escuchás (Internet Archive, Freesound y Ni_cO), la
+  bienvenida con tu carpeta YO-Tengo y "qué es YO-Tengo", donde elegís
+  ver el recorrido u omitirlo. Quien actualiza ve las novedades, con el
+  recorrido para ver u omitir.
+
+Recorrido (1 minuto)
+  Seis pasos sobre la ventana: las pestañas; cómo escuchar, guardar y
+  bajar, con un tema de ejemplo; sonidos; link y la burbuja; tu
+  biblioteca; y cómo arrastrar lo que bajaste a tu editor. El ejemplo es
+  solo una animación: no baja nada ni crea archivos.
+  "siguiente" o la flecha → avanza, ‹ o ← vuelve, "saltar" o Esc lo cierra.
+  Si cerrás la app a mitad, se vuelve a ofrecer una vez más.
+  Para verlo de nuevo: opciones › ver el recorrido de nuevo.
+
+Tu carpeta YO-Tengo (la primera vez)
+  Al abrir la app por primera vez te pregunta dónde guardar tus archivos.
+  Viene propuesta Música\YO-Tengo (con "cambiar" elegís otra). Ahí la app
+  ordena todo sola a medida que bajás:
+      Música\<artista>\<disco>\<tema>
+      Sonidos\<tipo>\<sonido>          (whoosh, foley, voces, impactos…)
+      Link\                             (lo que bajás de un link)
+  Queda en tu compu: no se sube a ningún lado.
+  Si venías de la 1.8, también te pregunta qué hacer con lo que ya bajaste:
+  "dejarlo donde está" (se sigue viendo en tu biblioteca, sin tocarlo) u
+  "ordenarlo acá" (lo muda a la carpeta YO-Tengo, ordenado).
+  Para cambiar la carpeta: opciones › carpeta YO-Tengo. Ahí elegís si
+  llevar lo que ya hay a la carpeta nueva o dejarlo donde está.
+
+Arriba de la ventana
+  Las pestañas son tres íconos: música (la nota), sonidos (la onda) y link
+  (el eslabón). Al pasar el mouse aparece el nombre.
+  El pin (al lado del engranaje) deja la ventana encima de las demás
+  mientras editás; tocalo otra vez para soltarla. La app se acuerda.
+
+Tu biblioteca (el botón del estante, a la derecha de las pestañas)
+  Todo lo que tenés, en un solo lugar: lo que bajaste y lo que sumaste.
+  - Música: por artistas, géneros, todo o guardados (tus favoritos:
+    temas | discos; un disco se abre ahí mismo y con ‹ volvés).
+  - Sonidos: por tipos, todo o guardados.
+  - "buscar en tu biblioteca" busca por título, artista, disco,
+    género o tipo.
+  - ▶ lo escucha ahí mismo, sin abrir otro programa.
+  - "editar datos" (o el ⋯ de un tema) cambia artista, disco, género o
+    tipo. Se guarda también adentro del archivo y, si cambia el artista,
+    el disco o el tipo, el archivo se muda solo a su carpeta. Lo que quedó
+    afuera de la carpeta YO-Tengo no se toca: solo cambia cómo lo muestra
+    la app.
+  - "sin género · asignar" y "sin clasificar · clasificar" te ayudan a
+    ordenar lo que vino sin datos.
+  - Un tema "sin artista" que bajaste de un link: ⋯ › "es de link" lo
+    muda a tu carpeta Link.
+  Sumar tus archivos: arrastralos (o una carpeta entera) a la ventana, o
+  tocá "sumar". La app pregunta si son música o sonidos (adivina por el
+  nombre) y si querés copiarlos o moverlos a tu carpeta YO-Tengo.
+  Si copiaste, aparece "borrar originales": manda los originales a la
+  Papelera de reciclaje (se pueden recuperar), solo si la copia quedó
+  entera.
+
+Música libre
+  0. Al abrir ya hay música para ver: "género: todos" despliega los
+     géneros (jazz, rock, electrónica…), "lo más escuchado esta semana" y "recién subido", de
+     sellos que publican con licencia libre. Se actualiza una vez por día.
+  1. En la pestaña "música", buscá un artista, un género o un tema.
+     Busca en Internet Archive, solo entre obras con licencia Creative
+     Commons o de dominio público. Con ‹ volvés al inicio.
+  2. Tocá un disco para ver sus temas, con el artista de cada uno. Si dice
+     "⚠ subido por particulares", lo subió una persona y no el artista ni el
+     sello: la licencia la declaró quien lo subió. Revisalo antes de usarlo.
+  3. Con ▶ lo escuchás (o con la barra espaciadora, que pausa y sigue).
+     Abajo aparece el reproductor, de lado a lado: la tapa, ⊕, anterior,
+     pausa, siguiente y la cola. La línea roja de arriba se toca para
+     saltar (al pasar el mouse muestra el tiempo). Al terminar el disco
+     sigue solo con el próximo disco de la búsqueda (o de tus discos
+     favoritos), como en Spotify o YouTube. Si un tema no carga, queda
+     marcado "no disponible" y pasa al siguiente.
+  4. Cada tema tiene ⊕ (agregar a tus favoritos), ↓ (descargar) y ⋯ (más:
+     agregar a la cola, copiar créditos, ver en Internet Archive).
+  5. Con ↓ elegís el formato y bajás el tema. Arriba figura la licencia del
+     disco: respetala (por ejemplo, si dice NC no se puede usar con fines
+     comerciales; si dice BY hay que nombrar al autor). "Copiar créditos"
+     deja listo el texto para pegar en la descripción de tu video.
+  6. Favoritos: ⊕ en un tema o arriba de un disco lo guarda (queda un
+     círculo rojo con tilde). En tu biblioteca, "guardados" los muestra
+     (temas | discos). Su ⋯ tiene "reproducir todo" y "bajar todo" (lo que
+     todavía no está en tu carpeta; cada disco va en su propia carpeta).
+  7. Cola: "agregar a la cola" en el ⋯ de un tema o de un disco lo pone a
+     sonar después del tema actual. El botón de la cola (la lista con ▶,
+     en el reproductor) la muestra. Arriba de la cola está "seguir solo":
+     prendido, al terminar sigue con lo próximo; apagado, se frena al
+     terminar cada tema. La cola no se guarda al cerrar la app.
+  8. Arrastrar a tu programa: los temas que ya bajaste (la carpeta con
+     tilde, en lugar de ↓) tienen unos puntitos ⠿ a la izquierda.
+     Agarralos de ahí y soltalos en tu editor
+     (Premiere, DaVinci, CapCut, Ableton, Reaper…), en el escritorio o en
+     una carpeta: es el archivo real de tu carpeta YO-Tengo. Desde tu
+     biblioteca se arrastran igual.
+
+Sonidos (efectos, ambientes, foley)
+  1. En la pestaña "sonidos", escribí qué buscás (en inglés encuentra más:
+     door, rain, whoosh…) y/o elegí un tipo: impactos, ambientes, whoosh,
+     foley, interfaz, naturaleza, voces, notas sueltas o loops.
+  2. "comercial" (uso comercial ok) viene prendido: muestra solo lo que
+     podés usar y editar en un video que monetizás (CC0, dominio público,
+     BY y BY-SA).
+     Si lo apagás aparecen también NC (no comercial), ND (sin cambios) y
+     otras: fijate la licencia de cada uno.
+  3. "fuente" elige de dónde salen: freesound, internet archive o las dos
+     (marcá las casillas; la app se acuerda). Al abrir la pestaña ya
+     aparecen los paquetes más bajados y, con tu clave, lo nuevo y lo más
+     bajado de Freesound.
+     En Internet Archive aparecen paquetes (como
+     discos); tocá uno para ver sus sonidos. "⚠ nombra una marca" avisa que
+     el nombre menciona un estudio o una marca: puede estar subido sin
+     permiso, revisalo antes de usarlo.
+  4. Con tu propia clave de Freesound aparecen además miles de sonidos
+     sueltos (ver "Freesound" más abajo). De Freesound se baja el mp3 de
+     128 kbps, la mejor versión que deja bajar sin iniciar sesión.
+  5. Cada sonido tiene ▶ (escucharlo; la barra espaciadora pausa y sigue),
+     ⊕ (guardarlo: aparece en "guardados", en tu biblioteca),
+     ↓ (bajarlo) y ⋯ (copiar créditos, ver la página original). Si la
+     licencia es BY, nombrá al autor: "copiar créditos" deja el texto listo.
+  6. Se bajan a tu carpeta YO-Tengo, en Sonidos\<tipo>, y, igual que la
+     música, se arrastran a tu programa desde los puntitos ⠿.
+
+Freesound (opcional, 2 minutos, una sola vez)
+  Freesound pide que cada persona use su propia clave. La app no trae
+  ninguna. En la pestaña sonidos, con "freesound" marcado en "fuente",
+  aparece la tarjeta "conectá freesound", con 3 pasos:
+  1. Cuenta gratis en freesound.org: "crear ↗" (si ya tenés, seguí).
+  2. Pedí tu clave: "abrir formulario ↗" abre freesound.org/apiv2/apply.
+     Los botones "copiar Name" y "copiar Description" copian el texto de
+     cada campo: pegalo en el formulario. URL y Callback URL quedan vacíos
+     (si no te deja, pegá
+     https://freesound.org/home/app_permissions/permission_granted/ ).
+     Aceptá los términos y enviá.
+  3. Freesound te muestra dos datos: copiá el largo, "Client secret / Api
+     key" (unos 40 caracteres), no el "Client id" (el corto). Volvé a la
+     app: si está copiado, lo encuentra sola y aparece "conectar con esta
+     clave". También podés pegarlo a mano. La app lo prueba antes de
+     guardarlo.
+  La clave se guarda cifrada en esta compu, con tu usuario de Windows
+  (nadie más puede leerla, ni copiando la configuración a otra compu), y
+  solo viaja a freesound.org. No se muestra en ningún lado. "desconectar"
+  la borra.
+
+Link (material propio o con permiso)
+  1. En la pestaña "link", pegá el link de un video tuyo o que tengas permiso
+     de usar: lo busca solo.
+  2. Con ▶ lo escuchás para comprobar que es el correcto. Tocá la línea de
+     tiempo para escuchar desde ahí.
+  3. Tocá "descargar" para el audio completo: elegís mp3 u original y si
+     querés normalizar el volumen.
+  4. Para cortar: activá "solo un fragmento" y arrastrá los bordes blancos
+     sobre la línea de tiempo, o escribí desde y hasta (1:20 o 1:02:30).
+     Con "+ agregar" sumás cortes; el ▶ de cada uno lo escucha de punta a
+     punta. Cada fragmento sale en su propio archivo.
+  5. Cuando termina de bajar, los puntitos ⠿ de la tarjeta sirven para
+     arrastrar el archivo (o los fragmentos) a tu programa.
+
+Formato (aparece al tocar ↓ o "descargar"; recuerda lo último que elegiste)
+  mp3:      funciona en cualquier reproductor (320 kbps).
+  wav:      sin pérdida, para editar. Solo si el original no tiene pérdida
+            (flac o wav); si el tema solo existe en mp3, aparece apagado.
+            En la pestaña link no hay wav: el audio de un video ya viene
+            comprimido.
+  original: el archivo tal cual lo subieron, sin tocar (flac, m4a, opus…).
+  Normalizar volumen: deja todo con el volumen parejo que usan las redes
+  (−14 LUFS). Se aplica a mp3 y wav; el original se baja sin tocar.
+  Los archivos van a tu carpeta YO-Tengo, ordenados por artista y disco.
+
+Burbuja
+  El círculo de arriba de la ventana la convierte en una burbuja que vive en
+  el escritorio (debajo o encima de tus ventanas, según elijas en opciones).
+  - Si está sonando música, los arcos se ponen rojos. Pasá el mouse: ves el
+    tema y lo manejás (⊕, anterior, pausa, siguiente).
+  - Copiá un link de un video: la burbuja se enciende en rojo. Pasá el mouse
+    y ↓ baja el audio completo. También podés tocar "pegar" o soltarle un
+    link encima.
+  - Un clic en la burbuja abre la ventana, pegada a la burbuja. La ventana
+    vuelve a ser burbuja solo cuando vos querés (el círculo de arriba o
+    Esc). Si preferís que vuelva sola al usar otra ventana, prendé
+    "volver a la burbuja" en opciones.
+  - Para moverla, mantenela apretada y deslizala: al soltarla se pega al
+    borde más cercano de la pantalla, a 20 px de la orilla. Recuerda dónde
+    la dejaste.
+  - Si estás bajando algo, un anillo rojo muestra el avance.
+  - Esc en la ventana también la achica a burbuja.
+  - Para cerrar la app: abrí la ventana y tocá ✕.
+
+Ventana
+  Se agranda o achica arrastrando la esquina de abajo a la derecha (o los
+  bordes). Recuerda el tamaño. Desde un ancho de 370 px usa el diseño grande.
+
+Opciones (el engranaje, arriba en la ventana)
+  Tema claro u oscuro, carpeta YO-Tengo, burbuja encima o debajo de las
+  ventanas, "volver a la burbuja" (apagado de fábrica) y "ver el recorrido
+  de nuevo".
+  La primera vez que abrís una versión nueva aparecen sus novedades.
+
+Apoyar (el corazón, abajo en la ventana)
+  Abre su propia ventana con quienes hacen posible YO-Tengo: Internet
+  Archive y Freesound (los dos viven de donaciones) y Ni_cO, que hace la
+  app: cafecito si estás en Argentina, ko-fi desde el resto del mundo.
+  Para Ni_cO podés escanear un QR con el teléfono o abrir el link. Se paga
+  en la página de cada uno; la app no cobra ni guarda nada.
+  Después de 10 descargas aparece un aviso para aportar, una sola vez. No
+  vuelve a aparecer.
+
+Si algo deja de bajar
+  Los sitios cambian seguido. Tocá "actualizar" (abajo a la derecha de la
+  ventana) para poner al día el motor de descarga. La app solo instala la
+  actualización si está firmada por sus autores.
+
+
+AL INSTALAR
+
+"Windows protegió su PC"
+  La app no tiene una firma digital paga, así que Windows muestra
+  "Editor desconocido". Para instalarla igual: "Más información" →
+  "Ejecutar de todas formas".
+
+Smart App Control (Windows 11)
+  Si tu Windows tiene activado "Control inteligente de aplicaciones", puede
+  bloquear la instalación sin darte la opción de seguir. Es una protección de
+  Windows para programas sin firma paga; YO-Tengo no la puede saltear.
+
+Bajala solo del lugar oficial
+  YO-Tengo es gratis y se publica en un único lugar oficial de Ni_cO:
+      https://github.com/skybar10/YO-Tengo
+  Si te la ofrecen en comentarios, videos de otras personas u otros sitios, no la
+  instales: puede ser una copia con virus.
+  Para comprobar que tu instalador es el original, abrí PowerShell en la
+  carpeta donde está y escribí:
+      Get-FileHash .\YoTengo-Setup.exe
+  El resultado tiene que ser igual al código SHA-256 publicado en el lugar
+  oficial.
+
+
+PRIVACIDAD
+
+- No pide cuentas, no usa contraseñas ni cookies del navegador.
+- No manda estadísticas ni datos tuyos a ningún lado. Solo se conecta a
+  Internet Archive (música libre), a Freesound (si lo conectaste), al sitio
+  del video que pegaste y a GitHub cuando tocás "actualizar".
+- Tus archivos quedan en tu compu. La app solo escribe, mueve o renombra
+  adentro de tu carpeta YO-Tengo. Lo que dejaste en otra carpeta solo lo
+  lee. "borrar originales" manda a la Papelera de reciclaje, nunca borra
+  directo.
+- La burbuja mira el portapapeles solo para ver si copiaste un link de video.
+  No guarda ni envía lo que copiás, y no lee lo que copian los gestores de
+  contraseñas. Solo consulta el video cuando pasás el mouse o la tocás.
+- Con la tarjeta "conectá freesound" abierta, la app mira el portapapeles
+  para encontrar tu clave. La clave no se muestra: solo sus últimos 4
+  caracteres, para que sepas cuál es.
+- Lo único que guarda es la carpeta, el formato, tus favoritos, las
+  opciones (incluido "seguir solo"), el tamaño de la ventana, la posición
+  de la burbuja, que aceptaste la licencia, si ya viste el recorrido,
+  cuántas descargas van (hasta mostrar el aviso de apoyar) y tu clave de
+  Freesound (cifrada), en %APPDATA%\YoTengo\config.json; y
+  la lista de tu biblioteca (títulos, artistas, tipos), en
+  %APPDATA%\YoTengo\biblioteca.json. Las actualizaciones lo respetan; se
+  borra al desinstalar. Tus archivos de música y sonidos no se borran.
+- Los videos privados, solo para miembros o con restricción de edad no se
+  pueden bajar, porque la app no inicia sesión en ningún sitio.
+
+
+DE DÓNDE SALE LO QUE ESCUCHÁS
+
+La música libre y los paquetes de sonidos vienen de Internet Archive
+(archive.org), una biblioteca digital sin fines de lucro. Los sonidos
+sueltos vienen de Freesound (freesound.org), una comunidad de sonidos
+libres. Los dos se sostienen con donaciones: si la app te sirve, podés
+apoyarlos en https://archive.org/donate y
+https://freesound.org/donations/donate/ (o desde "apoyar", abajo en la
+ventana). YO-Tengo no tiene relación con ninguno de los dos.
+
+
+LICENCIA
+
+YO-Tengo es software libre, de Ni_cO, con licencia GPL v3: podés usarla,
+estudiarla, modificarla y compartirla. Si repartís una versión tuya, tiene
+que seguir siendo GPL v3, con su código fuente, la autoría de Ni_cO y el
+aviso de que la cambiaste. Se entrega sin garantía.
+Vos sos responsable de tener los derechos o permisos de lo que bajás y de
+respetar la licencia de cada obra. Los detalles están en LICENCIA.txt
+(también desde "licencia", abajo en la ventana) y el texto oficial, en
+licencias\YO-Tengo-GPLv3.txt. Código fuente: https://github.com/skybar10/YO-Tengo
+YO-Tengo no tiene relación con YouTube, Google ni Internet Archive.
+
+
+DESINSTALAR
+
+Configuración de Windows → Aplicaciones → YO-Tengo → Desinstalar.
+
+
+COMPONENTES Y LICENCIAS (carpeta "licencias")
+
+- yt-dlp (Unlicense, dominio público) y sus componentes: https://github.com/yt-dlp/yt-dlp
+- FFmpeg 9.1 (LGPL v3), compilación de FFmpeg-Builds: https://github.com/FFmpeg-Builds/FFmpeg-Builds
+  El código fuente exacto se publica junto al instalador (carpeta fuentes-ffmpeg).
+  La LGPL v3 incluye los términos de la GPL v3: van los dos textos en la carpeta licencias.
+- deno 2.9.8 (MIT): https://deno.com
+- Python (PSF License), con OpenSSL (Apache 2.0) y libffi (MIT): https://www.python.org
+- pywebview (BSD-3): https://github.com/r0x0r/pywebview
+- pythonnet, clr-loader, bottle, proxy_tools, cffi y setuptools (MIT)
+- Geist Mono (SIL Open Font License 1.1): https://github.com/vercel/geist-font
+- Usa Microsoft Edge WebView2, que viene con Windows.

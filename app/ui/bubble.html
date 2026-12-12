@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'">
+<title>YO-Tengo · burbuja</title>
+<style>
+  @font-face{font-family:"Geist Mono";src:url("fonts/GeistMono.woff2") format("woff2");font-weight:100 900;font-display:block}
+  *{box-sizing:border-box}
+  /* vidrio nivel 2 (ahumado: la burbuja no puede desenfocar el fondo) */
+  :root{--ink:#fff;--mut:#b4b4ba;--red:#ff3b30;--redSoft:rgba(255,59,48,.2);--btn2:rgba(255,255,255,.12);
+    --smoke:rgba(18,18,22,.6);--edge:rgba(255,255,255,.2);--inner:rgba(255,255,255,.14);--go:#f2f2f2;--goInk:#111;color-scheme:dark}
+  /* tema claro: la burbuja sigue al de la ventana */
+  body.light{--ink:#141416;--mut:#5c5c64;--red:#e0261b;--redSoft:rgba(224,38,27,.16);--btn2:rgba(0,0,0,.07);
+    --smoke:rgba(246,246,249,.82);--edge:rgba(0,0,0,.14);--inner:rgba(255,255,255,.7);--go:#141416;--goInk:#fff;color-scheme:light}
+  html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden}
+  body{font-family:"Geist Mono",ui-monospace,Consolas,monospace;color:var(--ink);user-select:none;-webkit-user-select:none}
+  button{font:inherit;color:inherit}
+  button:disabled{opacity:.4;cursor:default}
+
+  .circ{position:absolute;top:24px;left:24px;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;z-index:2;cursor:pointer;
+    background:var(--smoke);border:1px solid var(--edge);box-shadow:0 8px 18px rgba(0,0,0,.45),inset 0 1px 0 var(--inner);transition:box-shadow .2s,color .2s}
+  .bub.l .circ{left:auto;right:24px}
+  .lg{width:26px;height:26px;display:grid;pointer-events:none}
+  .lg svg{width:100%;height:100%}
+  .circ.hot{color:var(--red);box-shadow:0 0 0 2px var(--red),0 0 18px rgba(255,59,48,.6)}
+  .circ.hot path{animation:arc 1.6s ease-in-out infinite}
+  .circ.hot path:nth-child(2){animation-delay:.2s}
+  .circ.hot path:nth-child(3){animation-delay:.4s}
+  /* con música: arcos rojos que laten, sin el brillo de "link copiado" */
+  .circ.play{color:var(--red)}
+  .circ.play path{animation:arc 1.2s ease-in-out infinite}
+  .circ.play path:nth-child(2){animation-delay:.15s}
+  .circ.play path:nth-child(3){animation-delay:.3s}
+  .circ.drag{cursor:grabbing}
+  /* anillo de la descarga */
+  .ring{position:absolute;inset:-4px;border-radius:50%;pointer-events:none;display:none;
+    background:conic-gradient(var(--red) calc(var(--p,0)*1%),transparent 0);
+    -webkit-mask:radial-gradient(circle,transparent 29px,#000 30px);mask:radial-gradient(circle,transparent 29px,#000 30px)}
+  .circ.dl .ring{display:block}
+  @keyframes arc{0%,100%{opacity:1}50%{opacity:.2}}
+  .tag{position:absolute;top:-8px;right:-16px;background:var(--red);color:#fff;font-size:10px;font-weight:600;padding:3px 7px;border-radius:9px;white-space:nowrap;display:none;pointer-events:none}
+  .circ.hot .tag{display:block}
+  .bub.open .tag{display:none}
+
+  .pill{position:absolute;top:24px;height:56px;width:56px;border-radius:28px;overflow:hidden;opacity:0;pointer-events:none;
+    background:var(--smoke);border:1px solid var(--edge);transition:width .2s cubic-bezier(.4,0,.6,1),opacity .12s linear .1s}
+  .bub.r .pill{left:24px}
+  .bub.l .pill{right:24px}
+  .bub.open .pill{width:340px;opacity:1;pointer-events:auto;transition:width .26s cubic-bezier(.2,.8,.2,1),opacity .08s linear}
+  .pfill{position:absolute;inset:0 auto 0 0;width:0;background:var(--redSoft);transition:width .15s}
+  .pill.done .pfill{background:rgba(255,59,48,.1)}
+  .pc{position:absolute;inset:0;display:flex;align-items:center;gap:6px;white-space:nowrap;opacity:0;transition:opacity .1s}
+  .bub.open .pc{opacity:1;transition:opacity .18s ease .1s}
+  .bub.r .pc{padding:0 10px 0 64px}
+  .bub.l .pc{padding:0 64px 0 16px}
+  .ptx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11px;color:var(--mut);text-align:left;border:0;background:none;padding:0}
+  .ptx b{color:var(--red);font-weight:500}
+  .ptx.red{color:var(--red)}
+  button.ptx{cursor:pointer}
+  .k{height:34px;min-width:34px;border-radius:17px;border:0;background:var(--btn2);cursor:pointer;font-size:14px;flex:none;padding:0 10px}
+  .k.txt{font-size:11px}
+  .k.go{background:var(--go);color:var(--goInk)}
+  .k.sm{height:28px;min-width:28px;border-radius:14px;padding:0;font-size:10px;background:none}
+  .k.sm.big{background:var(--go);color:var(--goInk)}
+  .k.fav{background:none;color:var(--mut);min-width:24px;padding:0;font-size:13px}
+  .k.fav.on{color:var(--red)}
+  .k.fav{display:grid;place-items:center;width:30px}.k.fav svg{width:19px;height:19px}
+  .k{display:inline-grid;place-items:center}.k>svg{width:16px;height:16px}
+  .k.sm>svg{width:13px;height:13px}.k.sm.big>svg{width:12px;height:12px}
+  .ii{display:inline-block;width:1.25em;height:1.25em;vertical-align:-.3em;margin-right:.3em}.ii svg{width:100%;height:100%}
+  .mt{flex:1;min-width:0;text-align:left;overflow:hidden}
+  .mt .a{font-size:11px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mt .b{font-size:10px;color:var(--mut);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .k:hover:not(:disabled){filter:brightness(1.2)}
+</style>
+<script src="bubble.js" defer></script>
+</head>
+<body>
+<div class="bub r" id="bub">
+  <div class="pill" id="pill"><span class="pfill" id="pfill"></span><div class="pc" id="pc"></div></div>
+  <div class="circ" id="circ" title="clic: abrir · mantener y deslizar: mover"><span class="ring"></span><span class="lg" data-logo></span><span class="tag">¿bajar?</span></div>
+</div>
+</body>
+</html>

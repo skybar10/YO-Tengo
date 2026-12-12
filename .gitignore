@@ -1,0 +1,17 @@
+# Lista cerrada: todo queda afuera salvo lo que se nombra acá.
+/*
+!/.gitignore
+!/.gitattributes
+!/.github/
+!/README.md
+!/LICENSE
+!/LICENCIA.txt
+!/LEEME.txt
+!/requirements.txt
+!/YoTengo.spec
+!/installer.iss
+!/app/
+!/licencias/
+!/tools/
+__pycache__/
+*.pyc

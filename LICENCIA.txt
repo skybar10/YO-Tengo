@@ -1,0 +1,83 @@
+﻿YO-Tengo · Ni_cO
+Licencia GPL v3 y avisos
+========================
+
+YO-Tengo, creada por Ni_cO. Copyright (C) 2026 Ni_cO.
+
+1. SOFTWARE LIBRE (GPL v3)
+   YO-Tengo es gratis y de código abierto. Podés usarla, estudiarla,
+   modificarla y compartirla según la Licencia Pública General de GNU,
+   versión 3 (GPL v3). El texto oficial, en inglés, está en
+   licencias\YO-Tengo-GPLv3.txt y es el que vale; esto es un resumen.
+   Código fuente: https://github.com/skybar10/YO-Tengo
+
+   Si repartís YO-Tengo o una versión tuya, tenés que:
+   - mantener la misma licencia y dar el código fuente completo;
+   - conservar los avisos de autoría y de licencia.
+
+   Términos adicionales, según la sección 7 de la GPL v3:
+   - Autoría: hay que conservar "YO-Tengo, creada por Ni_cO" en los
+     avisos legales de la app y del código (7.b).
+   - Versiones modificadas: tienen que decir a la vista que fueron
+     modificadas, y no pueden presentarse como la original (7.c).
+   - Nombre y logo: la licencia no da permiso para usar "YO-Tengo",
+     "Ni_cO" ni el logo como marca de otra versión (7.e).
+   - Permiso extra: podés combinar y repartir YO-Tengo junto con Microsoft
+     Edge WebView2 y las bibliotecas que necesita para funcionar.
+
+   Los puntos que siguen son avisos. No le quitan a nadie los derechos que
+   da la GPL v3 ni le agregan condiciones.
+
+2. PARA QUÉ ES
+   Es una herramienta para guardar en tu computadora:
+   - música y sonidos libres (licencias Creative Commons o dominio
+     público), y
+   - material propio o que tengas permiso de su autor para guardar.
+
+3. TU RESPONSABILIDAD
+   Vos sos responsable de tener los derechos o permisos sobre lo que
+   bajás y de respetar la licencia de cada obra (por ejemplo, citar al
+   autor o no usarla con fines comerciales cuando la licencia lo pide).
+   El autor de YO-Tengo no controla lo que cada persona baja ni para
+   qué lo usa.
+
+4. SIN GARANTÍA
+   YO-Tengo se entrega "tal cual", sin garantías de ningún tipo. Puede
+   dejar de funcionar si los sitios cambian, puede tener errores y no
+   hay obligación de corregirlos ni de dar soporte. En la medida en que
+   la ley lo permita, el autor no responde por daños ni pérdidas que
+   surjan de usarla o de no poder usarla.
+
+5. PRIVACIDAD Y SEGURIDAD
+   YO-Tengo no pide cuentas ni contraseñas, no tiene publicidad, no junta
+   estadísticas y no tiene un servidor propio: no manda datos tuyos a
+   ningún lado.
+   Solo guarda en tu computadora (%APPDATA%\YoTengo): tus carpetas y
+   preferencias, tus favoritos y sonidos guardados, el índice de tu
+   biblioteca, la portada de música en memoria, cuántas descargas van
+   (hasta mostrar una vez el aviso de apoyar) y que aceptaste esta
+   licencia.
+   Se conecta solo a: Internet Archive (para buscar y bajar), freesound.org
+   (solo si ponés tu clave), el sitio del link que pegues y GitHub (cuando
+   tocás "actualizar"). Los botones de "apoyar" abren tu navegador.
+   Tu clave de Freesound se guarda cifrada con tu usuario de Windows, solo
+   se envía a freesound.org y la app no la vuelve a mostrar.
+   Tus archivos no salen de tu computadora: la biblioteca los lee y los
+   reproduce desde tu disco. La app solo escribe, ordena o mueve archivos
+   dentro de tu carpeta YO-Tengo; lo que sumes copiando queda igual donde
+   estaba, salvo que elijas "borrar originales" (van a la Papelera).
+   El portapapeles se lee solo para ofrecerte un link que copiaste (en la
+   burbuja) o tu clave de Freesound (con la tarjeta de conectar abierta),
+   y no se guarda.
+
+6. SIN RELACIÓN CON OTRAS EMPRESAS
+   YO-Tengo no tiene relación con YouTube, Google, Internet Archive ni
+   Freesound.
+   Sus nombres se mencionan solo para describir de dónde viene el
+   contenido.
+
+7. COMPONENTES DE TERCEROS
+   YO-Tengo incluye programas de terceros, cada uno con su propia
+   licencia (carpeta "licencias"): yt-dlp, FFmpeg (LGPL), deno, Python,
+   pywebview y otros. Esta licencia no cambia ni limita las de ellos.
+   El código fuente de FFmpeg se publica junto al instalador.
