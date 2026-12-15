@@ -55,11 +55,11 @@ def correr(modo):
     salida = Path(os.environ.get("YOTENGO_PRUEBA_SALIDA") or tempfile.mkdtemp(prefix="yotengo-prueba-"))
     salida.mkdir(parents=True, exist_ok=True)
     r = Resultados(salida)
-    if modo not in ("codigo", "ventana"):
+    if modo not in ("codigo", "ventana", "primera"):
         print("modo desconocido:", modo)
         return 2
     pantalla(salida / "pantalla-antes.png")
-    prueba_codigo(r) if modo == "codigo" else prueba_ventana(r)
+    {"codigo": prueba_codigo, "ventana": prueba_ventana, "primera": prueba_primera}[modo](r)
     time.sleep(2)
     pantalla(salida / "pantalla-despues.png")       # si macOS pidió algún permiso, el aviso queda a la vista
     return r.cerrar()
@@ -212,6 +212,14 @@ def prueba_codigo(r):
     r.check("api de la ventana", api)
     r.check("internet archive responde", lambda: M.ia_search("jazz").get("ok"), esencial=False)
 
+    def actualizar():
+        antes = M.ytdlp_version()
+        res = M.update_ytdlp()
+        despues = M.ytdlp_version()
+        return res.get("ok") and bool(re.fullmatch(r"\d{4}\.\d{2}\.\d{2}(\.\d+)?", despues)), {"antes": antes, "despues": despues, **res}
+    if P.FROZEN:        # solo en la app armada: en el código cambiaría el yt-dlp que se mete en la app
+        r.check("botón actualizar yt-dlp (firma, zip y permisos)", actualizar, esencial=False)
+
 
 # ---------------------------------------------------------------- con ventana
 def foto(win, ruta):
@@ -345,6 +353,44 @@ def prueba_ventana(r):
             r.check("la página solo llama lo permitido", puente)
         except Exception:
             r.check("prueba de ventana", lambda: (False, traceback.format_exc()))
+        finally:
+            api.close()
+
+    P.arrancar(despues)
+    reloj.cancel()
+    r.check("la app se cierra", lambda: True)
+
+
+def prueba_primera(r):
+    """Como la abre alguien por primera vez: sin configuración. Foto de cada pantalla de bienvenida,
+    avanzando con un clic de mouse de verdad en el botón principal."""
+    P.preparar_bin()
+    M.CFG_FILE.unlink(missing_ok=True)
+    reloj = threading.Timer(150, lambda: os._exit(3))
+    reloj.daemon = True
+    reloj.start()
+    salida = r.salida
+
+    def despues(api):
+        try:
+            t0 = time.monotonic()
+            while not api._page and time.monotonic() - t0 < 40:
+                time.sleep(0.2)
+            r.check("la ventana carga", lambda: api._page)
+            time.sleep(3)
+            js = api._main.evaluate_js
+            for k in range(1, 6):
+                d = js("(()=>{const t=[...document.querySelectorAll('.terms')].find(x=>!x.hidden);if(!t)return null;"
+                       "const b=[...t.querySelectorAll('button.main')].find(x=>x.offsetParent);if(!b)return {id:t.id};"
+                       "const q=b.getBoundingClientRect();return {id:t.id,boton:b.textContent.trim(),x:q.left+q.width/2,y:q.top+q.height/2}})()")
+                r.check(f"foto: bienvenida {k} ({(d or {}).get('id', 'ventana')})", lambda: foto(api._main, salida / f"primera-{k}.png"))
+                if not d or "x" not in d:
+                    break
+                print("pantalla", k, d, flush=True)
+                clic(api._main, d["x"], d["y"])
+                time.sleep(1.5)
+        except Exception:
+            r.check("prueba de primera vez", lambda: (False, traceback.format_exc()))
         finally:
             api.close()
 

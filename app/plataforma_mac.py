@@ -432,6 +432,7 @@ window.chrome=window.chrome||{};if(!window.chrome.webview)window.chrome.webview=
 try{TOUR[3].txt="pegá el link de un video tuyo o con permiso y bajalo entero o en fragmentos.";delete TOUR[3].then;
   TOUR.splice(5,1);var t=document.getElementById("tourAgain");t=t&&t.closest(".opt");t=t&&t.querySelector("small");
   if(t)t.textContent=t.textContent.replace("6 pasos","5 pasos");}catch(e){}
+var n=document.querySelector("#newsTR span:not(.ic)");if(n)n.textContent="cómo escuchar, guardar y bajar, y dónde queda todo.";
 })();"""
 
 

@@ -40,7 +40,8 @@ YO-Tengo > Abrir, y en el aviso tocá "Abrir".
 AL USARLA
 
 - La primera vez te pregunta dónde guardar todo. Viene propuesta Música > YO-Tengo.
-- Si la Mac pregunta si YO-Tengo puede usar una carpeta (Descargas, Documentos…), tocá "Permitir".
+- Si la Mac pregunta si YO-Tengo puede usar algo (una carpeta como Descargas o Documentos,
+  o la red local), tocá "Permitir".
 - Lo que bajás queda en tu compu. La app no tiene cuentas, publicidad ni estadísticas.
 
 

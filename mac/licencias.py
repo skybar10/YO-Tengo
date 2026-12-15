@@ -51,7 +51,9 @@ shutil.copy(fuentes / "LAME-COPYING.txt", out / "LAME-LGPL.txt")
 (out / "FFmpeg-Mac-fuentes.txt").write_text(
     "La versión de Mac de YO-Tengo trae ffmpeg y ffprobe (FFmpeg 9.1, LGPL v3) compilados con LAME 3.100 (LGPL)\n"
     "para hacer mp3. Se compilaron sin partes GPL ni \"nonfree\".\n\n"
-    "El código fuente exacto que se usó y el script que los compila (mac/ffmpeg.sh) están en cada versión\n"
-    "publicada en https://github.com/skybar10/YO-Tengo/releases, en el archivo fuentes-ffmpeg-mac.tar.\n"
-    "También en https://ffmpeg.org y https://lame.sourceforge.io.\n", encoding="utf-8")
+    "El código fuente exacto que se usó va en el archivo fuentes-ffmpeg-mac.tar, que se entrega junto con\n"
+    "cada instalador de Mac (YO-Tengo-mac.dmg). Si no lo recibiste, pedíselo a quien te pasó la app o a Ni_cO\n"
+    "en https://github.com/skybar10/YO-Tengo/issues. El script que los compila está en el mismo repositorio,\n"
+    "en la rama mac: mac/ffmpeg.sh. Las versiones originales: https://ffmpeg.org y https://lame.sourceforge.io.\n",
+    encoding="utf-8")
 print("ok", out)
