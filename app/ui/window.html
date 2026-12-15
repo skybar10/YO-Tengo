@@ -527,7 +527,7 @@
   .tsp{position:absolute;border-radius:12px;box-shadow:0 0 0 1.5px #fff,0 0 0 2400px rgba(6,6,8,.66);pointer-events:none;transition:left .35s,top .35s,width .35s,height .35s}
   /* el cartelito es blanco con letra negra en los dos temas (como los globitos): se lee sobre el fondo oscurecido */
   .tbx{position:absolute;left:12px;right:12px;max-width:380px;margin:0 auto;background:#fff;color:#111;border:0;border-radius:14px;padding:12px 12px 10px 14px;
-    box-shadow:0 14px 30px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:10px;transition:top .35s}
+    box-shadow:0 14px 30px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:10px;transition:top .35s;z-index:2}
   .tbx .dots i{background:rgba(0,0,0,.18)}.tbx .dots i.on{background:#111}
   .tbx .lk2{color:#555}.tbx .lk2:hover{color:#111}
   .tbx p{margin:0;font-size:11.5px;line-height:1.6}
@@ -543,7 +543,7 @@
   .tdemo button{pointer-events:none}
   .tdemo .it{background:var(--field)}
   /* 2.1 · recorrido: la ventana de "tu editor" entra desde el borde derecho, como si estuviera al lado */
-  .ted{position:absolute;right:-1px;width:66%;z-index:1;background:var(--solid);border:1px solid var(--fieldb);border-right:0;border-radius:12px 0 0 12px;padding:8px 10px 10px;
+  .ted{position:absolute;right:-1px;width:66%;z-index:1;pointer-events:none;background:var(--solid);border:1px solid var(--fieldb);border-right:0;border-radius:12px 0 0 12px;padding:8px 10px 10px;
     display:flex;flex-direction:column;gap:6px;box-shadow:-10px 12px 30px rgba(0,0,0,.45);transform:translateX(104%);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
   .ted.show{transform:none}
   .ted>small{font-size:9.5px;color:var(--mut);flex:none}
@@ -768,7 +768,7 @@
     <h1 id="newsT">novedades</h1>
     <div class="rws">
       <div class="rw"><span class="ic" data-ic="folder"></span><div><b>vinculá tus carpetas</b><span>en la biblioteca, "sumar": tu música y tus sonidos se ven donde están, sin copiarlos.</span></div></div>
-      <div class="rw"><span class="ic" data-ic="gear"></span><div><b>opciones más simples</b><span>se despliegan de a una, y conectar freesound es más fácil.</span></div></div>
+      <div class="rw"><span class="ic" data-ic="gear"></span><div><b>opciones más simples</b><span>menos cosas para abrir; el pin fija también la burbuja, y conectar freesound es más fácil.</span></div></div>
       <div class="rw"><span class="ic" data-ic="down"></span><div><b>se actualiza sola</b><span>cuando hay una versión nueva, te avisa arriba de la ventana.</span></div></div>
       <div class="rw" id="newsTR"><span class="ic" data-ic="hand"></span><div><b>recorrido nuevo</b><span>más corto y sin textos: un cursor te muestra cómo se usa cada parte.</span></div></div>
     </div>

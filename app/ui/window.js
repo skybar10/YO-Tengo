@@ -455,8 +455,9 @@ async function tLib(seq){
     /* la ventana del editor entra desde la derecha, como si estuviera al lado */
     const ed=el("div","ted"),lane=el("div","tlane"),vid=el("div","tlane v");
     ed.append(el("small",null,"tu editor"),vid,lane);vid.append(el("i"));
-    /* el cartelito puede estar moviéndose: se usa su lugar final */
-    const bx=$("tBox"),bb=parseFloat(bx.style.top)+bx.offsetHeight;ed.style.top=Math.min(bb+12,$("tour").clientHeight-110)+"px";
+    /* va debajo del cartelito y de lo marcado, lo que esté más abajo (pueden estar moviéndose: se usa su lugar final) */
+    const bx=$("tBox"),sp=$("tSpot"),bb=Math.max(parseFloat(bx.style.top)+bx.offsetHeight,parseFloat(sp.style.top)+parseFloat(sp.style.height));
+    ed.style.top=Math.min(bb+12,$("tour").clientHeight-110)+"px";
     $("tour").insertBefore(ed,gh);
     await tWait(60);if(!ok())return;ed.classList.add("show");await tWait(500);if(!ok())return;
     const ln=tRect(lane),tx=ln.l+ln.w*.12,ty=ln.t+2;

@@ -1875,7 +1875,9 @@ class Api:
         2.1: ya no vuelve sola a la burbuja al usar otra ventana (la opción "volver a la burbuja" no está más)."""
         time.sleep(0.15)
         log("minimizada; modo", self._mode)
-        if self._mode == "window" and not self._quitting:
+        hm = hwnd_of(self._main)
+        # solo si sigue minimizada: al volver de la burbuja, mostrarla también avisa "minimizada" un instante
+        if self._mode == "window" and not self._quitting and hm and user32.IsIconic(hm):
             self.to_bubble()
 
     def state(self):
