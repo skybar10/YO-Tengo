@@ -3,8 +3,8 @@
 [Setup]
 AppId={{704505D8-0B00-4A79-A140-A0F744DD54B1}
 AppName=YO-Tengo
-AppVersion=2.0.2
-AppVerName=YO-Tengo 2.0.2
+AppVersion=2.1.0
+AppVerName=YO-Tengo 2.1.0
 AppPublisher=Ni_cO
 AppCopyright=2026 Ni_cO, GPL v3
 DefaultDirName={localappdata}\Programs\YoTengo
@@ -31,11 +31,11 @@ CloseApplications=yes
 RestartApplications=no
 ; avisa a Windows que refresque los íconos (escritorio, menú Inicio, barra de tareas)
 ChangesAssociations=yes
-VersionInfoVersion=2.0.2.0
+VersionInfoVersion=2.1.0.0
 VersionInfoCompany=Ni_cO
 VersionInfoDescription=Instalador de YO-Tengo
 VersionInfoProductName=YO-Tengo
-VersionInfoProductVersion=2.0.2.0
+VersionInfoProductVersion=2.1.0.0
 VersionInfoCopyright=2026 Ni_cO, GPL v3
 
 [Languages]

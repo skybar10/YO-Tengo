@@ -9,14 +9,14 @@
   *{box-sizing:border-box}
   /* vidrio: oscuro al 62 % */
   :root{--glass:rgba(12,12,14,.62);--hl:rgba(255,255,255,.07);--edge:rgba(255,255,255,.20);--inner:rgba(255,255,255,.14);
-    --ink:#fff;--mut:#c4c4ca;--ic:#d6d6dc;--field:rgba(0,0,0,.22);--fieldb:rgba(255,255,255,.18);
+    --ink:#fff;--mut:#c4c4ca;--ic:#d6d6dc;--field:rgba(0,0,0,.22);--fieldb:rgba(255,255,255,.18);--inbg:rgba(0,0,0,.36);--inb:rgba(255,255,255,.26);
     --btn2:rgba(255,255,255,.12);--red:#ff3b30;--redSoft:rgba(255,59,48,.2);color-scheme:dark;
     --sel:rgba(255,255,255,.16);--hover:rgba(255,255,255,.1);--focus:rgba(255,255,255,.4);--track:rgba(255,255,255,.22);
     --main:#f2f2f2;--mainHi:#fff;--mainInk:#111;--pbar:rgba(0,0,0,.3);--overlay:rgba(10,10,12,.96);--toast:rgba(20,20,22,.96);
     --panel:rgba(14,14,17,.95);--handle:#fff;--solid:rgba(18,18,21,.97);--pop:rgba(22,22,25,.98)}
   /* tema claro: al 78 % */
   body.light{--glass:rgba(248,248,250,.78);--hl:rgba(255,255,255,.4);--edge:rgba(255,255,255,.7);--inner:rgba(255,255,255,.8);
-    --ink:#141416;--mut:#55555c;--ic:#3a3a40;--field:rgba(255,255,255,.5);--fieldb:rgba(0,0,0,.13);--btn2:rgba(0,0,0,.06);
+    --ink:#141416;--mut:#55555c;--ic:#3a3a40;--field:rgba(255,255,255,.5);--fieldb:rgba(0,0,0,.13);--inbg:rgba(255,255,255,.78);--inb:rgba(0,0,0,.2);--btn2:rgba(0,0,0,.06);
     --red:#e0261b;--redSoft:rgba(224,38,27,.16);color-scheme:light;--sel:rgba(0,0,0,.08);--hover:rgba(0,0,0,.06);
     --focus:rgba(0,0,0,.35);--track:rgba(0,0,0,.18);--main:#141416;--mainHi:#000;--mainInk:#fff;--pbar:rgba(255,255,255,.55);
     --overlay:rgba(246,246,249,.97);--toast:rgba(250,250,252,.97);--panel:rgba(246,246,249,.97);--handle:#141416;--solid:rgba(246,246,248,.98);--pop:rgba(252,252,253,.99)}
@@ -76,9 +76,10 @@
   @keyframes rise{from{opacity:0;transform:translateY(6px)}}
   .rise{animation:rise .24s cubic-bezier(.2,.8,.2,1)}
   .row{display:flex;gap:6px}
-  .in{flex:1;min-width:0;height:36px;padding:0 12px;font-size:11.5px;background:var(--field);border:1px solid var(--fieldb);border-radius:12px;outline:none;user-select:text}
-  .in:focus{border-color:var(--focus)}
-  .in::placeholder{color:var(--mut)}
+  /* 2.1: campos con más contraste; el texto de ayuda en itálica y más tenue; al escribir se marca el borde */
+  .in{flex:1;min-width:0;height:36px;padding:0 12px;font-size:11.5px;background:var(--inbg);border:1px solid var(--inb);border-radius:12px;outline:none;user-select:text;box-shadow:inset 0 1px 2px rgba(0,0,0,.18);transition:border-color .15s,box-shadow .15s}
+  .in:focus{border-color:var(--focus);box-shadow:inset 0 1px 2px rgba(0,0,0,.18),0 0 0 3px rgba(255,59,48,.16)}
+  .in::placeholder{color:var(--mut);opacity:.62;font-style:italic}
   .sb{height:36px;padding:0 12px;font-size:11.5px;border-radius:12px;background:var(--btn2);border:1px solid var(--fieldb);cursor:pointer}
   .sb:hover:not(:disabled){background:var(--sel)}
   .err{font-size:10.5px;color:var(--red);margin-top:5px}
@@ -379,8 +380,25 @@
   .sup.me{border-color:rgba(255,59,48,.55)}
   .ft .hrt{color:var(--red)}
   /* opciones */
-  .optp{position:absolute;left:0;right:0;top:40px;bottom:34px;background:var(--panel);z-index:6;display:flex;flex-direction:column;gap:12px;padding:8px 18px;border-top:1px solid var(--fieldb);overflow:auto}
-  .optp h3{margin:4px 0 0;font-size:10px;color:var(--mut);font-weight:400;letter-spacing:.06em;text-transform:uppercase}
+  /* 2.1: desplegable desde el engranaje; cada título es un acordeón (abrir uno cierra el otro) */
+  .optbg{position:absolute;left:0;right:0;top:40px;bottom:0;background:rgba(0,0,0,.38);z-index:5;border-radius:0 0 8px 8px}
+  .optbg[hidden]{display:none}
+  .optp{position:absolute;left:10px;right:10px;top:40px;max-height:calc(100% - 92px);background:var(--pop);z-index:6;display:flex;flex-direction:column;padding:4px;border:1px solid var(--fieldb);border-radius:14px;box-shadow:0 18px 40px rgba(0,0,0,.45);overflow:auto;transform-origin:calc(100% - 70px) 0}
+  .optp:not([hidden]){animation:optIn .18s ease-out}
+  @keyframes optIn{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
+  .acc{border-radius:10px;flex:none}.acc+.acc{border-top:1px solid var(--fieldb)}.acc.open{background:var(--field)}
+  .acch{display:flex;align-items:center;gap:10px;width:100%;height:42px;padding:0 12px;border:0;background:none;color:var(--ink);cursor:pointer;text-align:left;border-radius:10px}
+  .acch:hover{background:var(--hover)}
+  .acch b{font-size:12px;font-weight:600;flex:none}
+  .acch em{flex:1;min-width:0;font-style:normal;font-size:10.5px;color:var(--mut);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .acch i{width:7px;height:7px;flex:none;border-right:1.5px solid var(--mut);border-bottom:1.5px solid var(--mut);transform:rotate(-45deg);transition:transform .18s;margin-right:2px}
+  .acc.open .acch i{transform:rotate(45deg)}
+  .accb{display:grid;grid-template-rows:0fr;transition:grid-template-rows .2s ease}
+  .acc.open .accb{grid-template-rows:1fr}
+  .acci{min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:12px;padding:0 12px}
+  .acc.open .acci{padding:4px 12px 14px}
+  .lnks{display:flex;flex-direction:column;gap:6px}.lnks:empty{display:none}
+  .lnks .opt{padding:7px 9px;border:1px solid var(--fieldb);border-radius:9px}
   .opt{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11.5px}
   .opt>span:first-child{min-width:0}
   .opt small{display:block;color:var(--mut);font-size:10px;margin-top:2px;line-height:1.4}
@@ -430,6 +448,14 @@
   .conn .cps{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 2px}
   .conn .cps button{border:1px solid var(--fieldb);background:none;color:var(--ink);border-radius:9px;padding:3px 8px;font-size:10.5px;cursor:pointer}
   .conn .cps button:hover{background:var(--hover)}
+  #fsOff .conn{border:0;padding:0}#fsOff .conn>b:first-child{display:none}
+  .mi.two{height:auto;padding:8px 10px;align-items:flex-start;white-space:normal}.mi.two svg{margin-top:2px}
+  .mi.two span{display:flex;flex-direction:column;gap:2px}.mi.two b{font-weight:400}.mi.two small{color:var(--mut);font-size:10px;margin:0}
+  .conn .how{margin-top:8px;color:var(--ink)}
+  .conn .ai{display:flex;align-items:center;gap:8px;margin:8px 0 4px;padding:7px 9px;border-radius:10px;background:var(--field)}
+  .conn .ai span{flex:1;min-width:0;font-size:10.5px;line-height:1.45}
+  .conn .ai button{flex:none;border:1px solid var(--fieldb);background:none;color:var(--ink);border-radius:9px;padding:3px 8px;font-size:10.5px;cursor:pointer}
+  .conn .ai button:hover{background:var(--hover)}
   .conn .found{border:1px solid rgba(70,190,90,.6);border-radius:10px;padding:8px 10px;margin:6px 0;color:var(--ink)}
   .conn .found code{font-family:inherit;color:var(--mut)}
   .conn .found .row{margin:6px 0 0}
@@ -488,6 +514,21 @@
   .thand.slow{transition:left .9s ease-in-out,top .9s ease-in-out,transform .15s}
   .thand.tap{transform:scale(.82)}
   .thand svg{width:100%;height:100%}
+  /* 2.1: transiciones cortas. Con "reducir animaciones" de Windows no se mueve nada de esto. */
+  #paneFree:not([hidden]),#paneSnd:not([hidden]),#paneLink:not([hidden]),#paneLib:not([hidden]){animation:paneIn .16s ease-out}
+  @keyframes paneIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  .tabs button,.sb,.lnk,.mi,.acch{transition:background-color .15s,color .15s,border-color .15s}
+  .pop:not([hidden]){animation:popIn .14s ease-out}
+  @keyframes popIn{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
+  .updb:not([hidden]){animation:updIn .2s ease-out}
+  @keyframes updIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+  .terms:not([hidden]){animation:screenIn .22s ease-out}
+  @keyframes screenIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .tip:not([hidden]){animation:screenIn .22s ease-out}
+  @media (prefers-reduced-motion:reduce){
+    #paneFree,#paneSnd,#paneLink,#paneLib,.pop,.updb,.terms,.tip,.optp{animation:none!important}
+    .accb,.acch i,.in,.tabs button,.sb,.lnk,.mi,.acch{transition:none!important}
+  }
 </style>
 <script src="qr.js" defer></script>
 <script src="window.js" defer></script>
@@ -551,7 +592,7 @@
     </div>
     <!-- biblioteca: lo que tenés en la compu (carpeta YO-Tengo y, si quedaron, las carpetas de antes) -->
     <div class="pane" id="paneLib" hidden>
-      <div class="row lbtop"><span class="seg"><button id="lbMus" aria-pressed="true">música</button><button id="lbSnd" aria-pressed="false">sonidos</button></span><span class="sp"></span><button class="sb" id="lbAdd" title="sumar archivos tuyos (también podés arrastrarlos a la ventana)"><span class="ii" data-ic="plus"></span>sumar</button></div>
+      <div class="row lbtop"><span class="seg"><button id="lbMus" aria-pressed="true">música</button><button id="lbSnd" aria-pressed="false">sonidos</button></span><span class="sp"></span><button class="sb" id="lbAdd" title="sumar archivos o vincular una carpeta (también podés arrastrar archivos a la ventana)"><span class="ii" data-ic="plus"></span>sumar</button></div>
       <input class="in" id="lbQ" placeholder="buscar en tu biblioteca" autocomplete="off" spellcheck="false" style="flex:none">
       <div class="chips" id="lbViews"></div>
       <div class="hd" id="lbHead" hidden><button class="bk" id="lbBk" title="volver" data-ic="back"></button><div class="t"><b id="lbName"></b><div class="s" id="lbSub"></div></div><span id="lbTools" style="display:flex;align-items:center;gap:8px"></span></div>
@@ -568,25 +609,34 @@
     </div>
   </div>
   <div class="ft"><span id="ver">v1.5</span><button class="lnk hrt" id="supBtn" title="apoyar a quienes hacen posible YO-Tengo"><span class="ii" data-ic="heart"></span>apoyar</button><button class="lnk" id="lic">licencia</button><button class="lnk" id="upd" title="actualizar yt-dlp, el programa que baja de youtube y otros sitios">actualizar</button></div>
+  <div class="optbg" id="optBg" hidden></div>
   <div class="optp" id="optPanel" hidden>
-    <h3>apariencia</h3>
-    <div class="opt"><span>tema</span><span class="seg"><button id="thDark" aria-pressed="true">oscuro</button><button id="thLight" aria-pressed="false">claro</button></span></div>
-    <h3>descargas</h3>
-    <div class="opt"><span>carpeta YO-Tengo<b id="folder" title="donde se guarda todo, ordenado solo">YO-Tengo</b><small>música por artista y disco, sonidos por tipo, y link</small></span><span class="acts"><button class="lnk" id="openFolder">abrir</button><button class="lnk" id="chFolder">cambiar</button></span></div>
-    <h3>freesound</h3>
-    <div class="fsbox" id="fsBox">
-      <div id="fsOff"></div>
-      <div class="opt" id="fsOn" hidden><span>conectada<small>tu clave está guardada cifrada en esta compu</small></span><button class="lnk" id="fsOut">desconectar</button></div>
-      <div class="err" id="fsErr" hidden></div>
-    </div>
-    <h3>burbuja</h3>
-    <div class="opt"><span>posición<small>encima o debajo de tus ventanas</small></span><span class="seg"><button id="bTop" aria-pressed="false">encima</button><button id="bBottom" aria-pressed="true">debajo</button></span></div>
-    <div class="opt"><span>volver a la burbuja<small>si la abriste desde la burbuja y usás otra ventana</small></span><button class="sw" id="bRet" aria-pressed="true" title="volver a la burbuja"></button></div>
-    <h3>recorrido</h3>
-    <div class="opt"><span>ver el recorrido de nuevo<small>6 pasos, un minuto</small></span><button class="lnk" id="tourAgain">ver</button></div>
-    <h3>actualizaciones</h3>
-    <div class="opt"><span>versión instalada<b id="updCur"></b><small id="updSt"></small></span><button class="lnk" id="updChk">buscar</button></div>
-    <div class="opt"><span>avisarme<small>al abrir, una vez por día, se fija en github si hay una versión nueva</small></span><button class="sw" id="updAuto" aria-pressed="true" title="avisarme si hay una versión nueva"></button></div>
+    <div class="acc" data-k="look"><button class="acch" aria-expanded="false"><b>apariencia</b><em id="sumLook"></em><i></i></button><div class="accb"><div class="acci">
+      <div class="opt"><span>tema</span><span class="seg"><button id="thDark" aria-pressed="true">oscuro</button><button id="thLight" aria-pressed="false">claro</button></span></div>
+    </div></div></div>
+    <div class="acc" data-k="folder"><button class="acch" aria-expanded="false"><b>carpeta YO-Tengo</b><em id="sumFolder"></em><i></i></button><div class="accb"><div class="acci">
+      <div class="opt"><span>donde se guarda todo<b id="folder" title="donde se guarda todo, ordenado solo">YO-Tengo</b><small>música por artista y disco, sonidos por tipo, y link</small></span><span class="acts"><button class="lnk" id="openFolder">abrir</button><button class="lnk" id="chFolder">cambiar</button></span></div>
+      <div class="opt"><span>carpetas vinculadas<small>se ven en tu biblioteca donde están: la app no las cambia</small></span><button class="lnk" id="linkAdd">vincular</button></div>
+      <div class="lnks" id="linkList"></div>
+    </div></div></div>
+    <div class="acc" data-k="fs"><button class="acch" aria-expanded="false"><b>freesound</b><em id="sumFs"></em><i></i></button><div class="accb"><div class="acci">
+      <div class="fsbox" id="fsBox">
+        <div id="fsOff"></div>
+        <div class="opt" id="fsOn" hidden><span>conectada<small>tu clave está guardada cifrada en esta compu</small></span><button class="lnk" id="fsOut">desconectar</button></div>
+        <div class="err" id="fsErr" hidden></div>
+      </div>
+    </div></div></div>
+    <div class="acc" data-k="bub"><button class="acch" aria-expanded="false"><b>burbuja</b><em id="sumBub"></em><i></i></button><div class="accb"><div class="acci">
+      <div class="opt"><span>posición<small>encima o debajo de tus ventanas</small></span><span class="seg"><button id="bTop" aria-pressed="false">encima</button><button id="bBottom" aria-pressed="true">debajo</button></span></div>
+      <div class="opt"><span>volver a la burbuja<small>si la abriste desde la burbuja y usás otra ventana</small></span><button class="sw" id="bRet" aria-pressed="true" title="volver a la burbuja"></button></div>
+    </div></div></div>
+    <div class="acc" data-k="tour"><button class="acch" aria-expanded="false"><b>recorrido</b><em>6 pasos</em><i></i></button><div class="accb"><div class="acci">
+      <div class="opt"><span>ver el recorrido de nuevo<small>6 pasos, un minuto</small></span><button class="lnk" id="tourAgain">ver</button></div>
+    </div></div></div>
+    <div class="acc" data-k="upd"><button class="acch" aria-expanded="false"><b>actualizaciones</b><em id="sumUpd"></em><i></i></button><div class="accb"><div class="acci">
+      <div class="opt"><span>versión instalada<b id="updCur"></b><small id="updSt"></small></span><button class="lnk" id="updChk">buscar</button></div>
+      <div class="opt"><span>avisarme<small>al abrir, una vez por día, se fija en github si hay una versión nueva</small></span><button class="sw" id="updAuto" aria-pressed="true" title="avisarme si hay una versión nueva"></button></div>
+    </div></div></div>
   </div>
   <div class="pop" id="pop" hidden></div>
   <div class="toast" id="toast"></div>
@@ -661,8 +711,9 @@
   <div class="terms" id="news" hidden>
     <h1 id="newsT">novedades</h1>
     <div class="rws">
-      <div class="rw"><span class="ic red" data-ic="heart"></span><div><b>podés apoyar a Ni_cO</b><span>en "apoyar", abajo: escaneá el QR de cafecito (Argentina) o ko-fi (resto del mundo).</span></div></div>
-      <div class="rw"><span class="ic" data-ic="gear"></span><div><b>ahora es de código abierto</b><span>licencia GPL v3: podés usarla, modificarla y compartirla.</span></div></div>
+      <div class="rw"><span class="ic" data-ic="folder"></span><div><b>vinculá tus carpetas</b><span>en la biblioteca, "sumar": tu música y tus sonidos se ven donde están, sin copiarlos.</span></div></div>
+      <div class="rw"><span class="ic" data-ic="gear"></span><div><b>opciones más simples</b><span>se despliegan de a una, y conectar freesound es más fácil.</span></div></div>
+      <div class="rw"><span class="ic" data-ic="down"></span><div><b>se actualiza sola</b><span>cuando hay una versión nueva, te avisa arriba de la ventana.</span></div></div>
       <div class="rw" id="newsTR"><span class="ic" data-ic="hand"></span><div><b>un recorrido de 1 minuto</b><span>cómo escuchar, guardar y bajar, y cómo arrastrar lo que bajaste a tu editor.</span></div></div>
     </div>
     <div style="flex:1"></div>

@@ -1,4 +1,4 @@
-YO-Tengo 2.0.2 · Ni_cO
+YO-Tengo 2.1.0 · Ni_cO
 ======================
 
 Música libre y tu propio material, en tu compu.
@@ -63,8 +63,15 @@ Tu biblioteca (el botón del estante, a la derecha de las pestañas)
   - Un tema "sin artista" que bajaste de un link: ⋯ › "es de link" lo
     muda a tu carpeta Link.
   Sumar tus archivos: arrastralos (o una carpeta entera) a la ventana, o
-  tocá "sumar". La app pregunta si son música o sonidos (adivina por el
-  nombre) y si querés copiarlos o moverlos a tu carpeta YO-Tengo.
+  tocá "sumar" › "sumar archivos". La app pregunta si son música o sonidos
+  (adivina por el nombre) y si querés copiarlos o moverlos a tu carpeta
+  YO-Tengo.
+  Vincular una carpeta tuya: "sumar" › "vincular una carpeta". Lo que hay
+  ahí se ve en la biblioteca (en la pestaña música o sonidos donde estabas)
+  sin copiarlo ni moverlo: la app solo lo lee. Si le cambiás el género o el
+  tipo, el cambio queda solo en la biblioteca. Las carpetas vinculadas se
+  ven en opciones › carpeta YO-Tengo; "quitar" deja de mostrarlas y no
+  borra nada.
   Si copiaste, aparece "borrar originales": manda los originales a la
   Papelera de reciclaje (se pueden recuperar), solo si la copia quedó
   entera.
@@ -138,11 +145,12 @@ Sonidos (efectos, ambientes, foley)
 Freesound (opcional, 2 minutos, una sola vez)
   Freesound pide que cada persona use su propia clave. La app no trae
   ninguna. En la pestaña sonidos, con "freesound" marcado en "fuente",
-  aparece la tarjeta "conectá freesound", con 3 pasos:
-  1. Cuenta gratis en freesound.org: "crear ↗" (si ya tenés, seguí).
+  aparece la tarjeta "conectá freesound" (también en opciones ›
+  freesound). Arriba va tu clave; abajo, cómo conseguirla en 3 pasos:
+  1. Creá tu cuenta gratis en freesound.org: "crear ↗" (si ya tenés, seguí).
   2. Pedí tu clave: "abrir formulario ↗" abre freesound.org/apiv2/apply.
-     Los botones "copiar Name" y "copiar Description" copian el texto de
-     cada campo: pegalo en el formulario. URL y Callback URL quedan vacíos
+     Los botones "copiar nombre" y "copiar descripción" copian el texto de
+     cada campo ("Name" y "Description"): pegalo en el formulario. URL y Callback URL quedan vacíos
      (si no te deja, pegá
      https://freesound.org/home/app_permissions/permission_granted/ ).
      Aceptá los términos y enviá.
@@ -151,6 +159,9 @@ Freesound (opcional, 2 minutos, una sola vez)
      app: si está copiado, lo encuentra sola y aparece "conectar con esta
      clave". También podés pegarlo a mano. La app lo prueba antes de
      guardarlo.
+  "¿te ayuda tu IA?" › "copiar prompt": copia un pedido para pegarle a tu
+  asistente de IA (ChatGPT, Claude u otro), que te guía paso a paso. El
+  pedido le avisa que no te pida la clave: nunca la pegues en un chat.
   La clave se guarda cifrada en esta compu, con tu usuario de Windows
   (nadie más puede leerla, ni copiando la configuración a otra compu), y
   solo viaja a freesound.org. No se muestra en ningún lado. "desconectar"
@@ -203,11 +214,16 @@ Burbuja
 Ventana
   Se agranda o achica arrastrando la esquina de abajo a la derecha (o los
   bordes). Recuerda el tamaño. Desde un ancho de 370 px usa el diseño grande.
+  Al arrastrarla no se sale de la pantalla; si tenés dos monitores, la
+  podés pasar de uno a otro.
 
 Opciones (el engranaje, arriba en la ventana)
-  Tema claro u oscuro, carpeta YO-Tengo, burbuja encima o debajo de las
-  ventanas, "volver a la burbuja" (apagado de fábrica) y "ver el recorrido
-  de nuevo" y actualizaciones.
+  Se despliega arriba de la app. Cada parte se abre tocando su título (y
+  se cierra la que estaba abierta); al lado del título ves cómo está:
+  apariencia (tema claro u oscuro), carpeta YO-Tengo (y tus carpetas
+  vinculadas), freesound, burbuja (encima o debajo de las ventanas,
+  "volver a la burbuja", apagado de fábrica), recorrido y actualizaciones.
+  Se cierra tocando afuera o con Esc.
   La primera vez que abrís una versión nueva aparecen sus novedades.
 
 Versiones nuevas de YO-Tengo
@@ -284,9 +300,10 @@ PRIVACIDAD
 - Con la tarjeta "conectá freesound" abierta, la app mira el portapapeles
   para encontrar tu clave. La clave no se muestra: solo sus últimos 4
   caracteres, para que sepas cuál es.
-- Lo único que guarda es la carpeta, el formato, tus favoritos, las
-  opciones (incluido "seguir solo"), el tamaño de la ventana, la posición
-  de la burbuja, que aceptaste la licencia, si ya viste el recorrido,
+- Lo único que guarda es la carpeta, tus carpetas vinculadas, el formato,
+  tus favoritos, las opciones (incluido "seguir solo"), el tamaño de la
+  ventana, la posición de la burbuja, que aceptaste la licencia, si ya
+  viste el recorrido,
   cuántas descargas van (hasta mostrar el aviso de apoyar), qué día buscó
   versiones nuevas y tu clave de Freesound (cifrada), en
   %APPDATA%\YoTengo\config.json; el instalador de una versión nueva, hasta

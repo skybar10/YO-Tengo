@@ -109,7 +109,8 @@ window.app={
     document.body.classList.toggle("solid",!s.glass);termsOk=!!s.terms;baseInfo=s;
     pref={fmt:s.fmt||"mp3",lfmt:s.lfmt||"mp3",norm:!!s.norm};
     auto=s.auto!==false;
-    opts=s;paintOpts();iaSeen=!!s.ia_note;upd.cur=s.version;paintUpd();
+    opts=s;paintOpts();iaSeen=!!s.ia_note;upd.cur=s.version;paintUpd();paintLinked(s.linked);
+    try{if(sessionStorage.ytToast){toast(sessionStorage.ytToast);delete sessionStorage.ytToast;}}catch(_){}
     newsDue=!!s.news;$("newsT").textContent=`novedades de la ${s.version}`;
     /* quien ya vio el recorrido: las novedades se cierran con "listo" */
     $("newsTour").hidden=$("newsTR").hidden=!!s.tour_done;$("newsGo").textContent=s.tour_done?"listo":"omitir";$("newsGo").className=s.tour_done?"main":"sec";
@@ -390,15 +391,50 @@ function paintOpts(){
   const p=$("pin");p.setAttribute("aria-pressed",!!opts.pin);p.classList.toggle("on",!!opts.pin);
   p.title=opts.pin?"fijada encima de tus ventanas (tocá para soltarla)":"fijar encima de tus ventanas";
 }
-async function setOpt(k,v){opts[k]=v;paintOpts();await ready();api().set_option(k,v);}
+async function setOpt(k,v){opts[k]=v;paintOpts();optSums();await ready();api().set_option(k,v);}
 $("thDark").onclick=()=>setOpt("theme","dark");
 $("thLight").onclick=()=>setOpt("theme","light");
 $("bTop").onclick=()=>setOpt("bub_top",true);
 $("bBottom").onclick=()=>setOpt("bub_top",false);
 $("bRet").onclick=()=>setOpt("bub_return",!opts.bub_return);
 $("pin").onclick=()=>{setOpt("pin",!opts.pin);toast(opts.pin?"la ventana queda encima de las demás":"la ventana ya no queda encima");};
-function showOpts(on){closePop();if(on)$("sup").hidden=true;$("optPanel").hidden=!on;$("opt").setAttribute("aria-pressed",on);}
+/* opciones (2.1): desplegable desde el engranaje, con la app oscurecida atrás. Cada título es un acordeón:
+   abrir uno cierra el otro; el título muestra un resumen para no tener que abrirlo. */
+function showOpts(on){closePop();if(on){$("sup").hidden=true;optSums();ready().then(()=>api().lib_linked()).then(paintLinked).catch(()=>{});}$("optPanel").hidden=$("optBg").hidden=!on;$("opt").setAttribute("aria-pressed",on);}
 $("opt").onclick=()=>showOpts($("optPanel").hidden);
+$("optBg").onclick=()=>showOpts(false);
+function accOpen(k){document.querySelectorAll("#optPanel .acc").forEach(a=>{const on=a.dataset.k===k&&!a.classList.contains("open");
+  a.classList.toggle("open",on);a.querySelector(".acch").setAttribute("aria-expanded",on);});}
+document.querySelectorAll("#optPanel .acch").forEach(h=>h.onclick=()=>accOpen(h.parentElement.dataset.k));
+function optSums(){
+  if(!$("sumLook"))return;
+  $("sumLook").textContent=opts.theme==="light"?"claro":"oscuro";
+  const nl=linked.length;$("sumFolder").textContent=(($("folder").textContent||"").split(/[\\/]/).filter(Boolean).pop()||"")+(nl?` · ${nl} vinculada${nl>1?"s":""}`:"");
+  $("sumFs").textContent=typeof sFs!=="undefined"&&sFs?"conectada":"sin conectar";
+  $("sumBub").textContent=opts.bub_top?"encima":"debajo";
+  $("sumUpd").textContent=upd.phase==="ready"?`${upd.v} lista`:upd.v?`${upd.v} disponible`:upd.cur;
+}
+/* carpetas vinculadas: se leen donde están; vincular o quitar recarga la página (la ventana gana o pierde acceso) */
+let linked=[];
+function paintLinked(list){
+  linked=list||[];
+  $("linkList").replaceChildren(...linked.map(x=>{
+    const r=el("div","opt"),t=el("span"),name=x.path.split(/[\\/]/).filter(Boolean).pop()||x.path;r.title=x.path;
+    t.append(el("b",null,name),el("small",null,`${x.kind==="snd"?"sonidos":"música"} · ${x.ok?`${x.n} archivo${x.n===1?"":"s"}`:"no se encuentra"}`));
+    const q=el("button","lnk","quitar");q.title="deja de verse en la biblioteca; no se borra nada";
+    q.onclick=async()=>{await ready();try{sessionStorage.ytToast="carpeta quitada de la biblioteca (no se borró nada)";}catch(_){}
+      let res=null;try{res=await api().lib_unlink(x.i);}catch(_){}
+      if(res&&res.ok){paintLinked(res.linked);optSums();}};
+    r.append(t,q);return r;}));
+  optSums();
+}
+async function linkFolder(kind){
+  await ready();try{sessionStorage.ytToast="carpeta vinculada: ya aparece en tu biblioteca";}catch(_){}
+  let r=null;try{r=await api().lib_link_pick(kind);}catch(_){}
+  if(!r||!r.ok){try{delete sessionStorage.ytToast;}catch(_){}if(r)toast(r.msg||"no se pudo vincular.");return;}
+  paintLinked(r.linked);toast("carpeta vinculada: ya aparece en tu biblioteca");
+}
+$("linkAdd").onclick=()=>menu($("linkAdd"),[[null,"de música",()=>linkFolder("music")],[null,"de sonidos",()=>linkFolder("snd")]]);
 $("termsLic").onclick=$("lic").onclick=async()=>{await ready();api().open_license();};
 $("openFolder").onclick=async()=>{await ready();api().open_folder();};
 $("statOpen").onclick=async()=>{await ready();api().open_folder("music");};
@@ -425,7 +461,8 @@ function menu(anchor,items){
     if(it==="-")return el("hr");
     const [ic,label,fn,o={}]=it,b=el("button","mi"+(o.red?" red":""));
     if(ic)b.innerHTML=IC[ic];
-    b.append(el("span",null,label));if(o.hint)b.append(el("small",null,o.hint));
+    if(o.sub){b.classList.add("two");const t=el("span");t.append(el("b",null,label),el("small",null,o.sub));b.append(t);}
+    else{b.append(el("span",null,label));if(o.hint)b.append(el("small",null,o.hint));}
     b.disabled=!!o.off||(!!o.dl&&busy);if(o.title)b.title=o.title;
     b.onclick=e=>{e.stopPropagation();closePop();fn();};
     return b;});
@@ -1222,7 +1259,7 @@ $("updChk").onclick=async()=>{
   if(r){if(r.banner)updHide=false;toast(r.msg||"");}paintUpd();
 };
 $("updAuto").onclick=()=>{upd.auto=upd.auto===false;paintUpd();ready().then(()=>api().set_option("upd_auto",upd.auto));};
-window.app.upd=s=>{if(s.phase&&s.phase!==upd.phase)updHide=false;upd=s;paintUpd();};
+window.app.upd=s=>{if(s.phase&&s.phase!==upd.phase)updHide=false;upd=s;paintUpd();optSums();};
 async function toBubble(){await ready();closePop();showOpts(false);await api().to_bubble();}
 $("toBub").onclick=toBubble;
 $("cDrag").innerHTML=GRIP;$("cDrag").addEventListener("pointerdown",e=>dragOut(e,"link"));

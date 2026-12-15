@@ -27,7 +27,7 @@ import firma_publica
 import library as L
 import pgpverify
 
-VERSION = "2.0.2"
+VERSION = "2.1.0"
 AUTHOR = "Ni_cO"
 TIP_AFTER = 10                   # descargas antes del único aviso de "apoyar"
 APP_NAME = "YO-Tengo"
@@ -732,6 +732,16 @@ FS_FORM = {
              "previews and download the HQ mp3 previews to use as sound effects in my own videos. It only uses token "
              "authentication (no OAuth2). The key is stored encrypted on my computer and is not shared. The app shows "
              "each sound's license and copies the attribution for credits."),
+    # 2.1: para pegarle a tu asistente de IA (ChatGPT, Claude…) y que te guíe sin pedirte la clave
+    "prompt": ("Ayudame a conseguir una clave gratuita de Freesound para la app YO-Tengo.\n"
+               "Guiame de a un paso y esperá que te confirme antes de seguir:\n"
+               "1. Crear una cuenta gratis en freesound.org, si no tengo.\n"
+               "2. Abrir https://freesound.org/apiv2/apply y completar el formulario.\n"
+               "   En YO-Tengo hay botones para copiar el nombre y la descripción.\n"
+               "   La URL y la Callback URL quedan vacías. Aceptar los términos y enviar.\n"
+               "3. Copiar el \"Client secret / Api key\" (el largo, no el Client id)\n"
+               "   y pegarlo en YO-Tengo, en opciones → freesound.\n"
+               "No me pidas que te pase la clave: es privada y va solo en la app."),
 }
 
 
@@ -1349,7 +1359,8 @@ MAIN_CALLS = {"info", "download", "open_folder", "choose_folder", "update", "clo
               "free_home", "snd_home", "seen_news", "open_support", "tip_take",
               "lib_list", "lib_edit", "lib_show", "lib_add_pick", "lib_add_drop", "lib_add", "lib_trash",
               "base_pick", "base_set", "base_change", "fs_clip", "fs_clip_connect", "fs_copy", "fs_register",
-              "tour_start", "tour_end", "upd_check", "upd_get", "upd_cancel", "upd_install", "upd_skip", "upd_page"}
+              "tour_start", "tour_end", "upd_check", "upd_get", "upd_cancel", "upd_install", "upd_skip", "upd_page",
+              "lib_link_pick", "lib_unlink", "lib_linked"}
 BUB_CALLS = {"info", "paste", "bub_download", "open_folder", "bub_open", "bub_inside", "bub_press", "bub_music"}
 FAV_MAX_TRACKS, FAV_MAX_ALBUMS, BATCH_MAX = 2000, 500, 1000
 SFAV_MAX = 2000
@@ -1881,6 +1892,7 @@ class Api:
                 "ia_note": bool(self._cfg.get("ia_note")), "auto": bool(self._cfg.get("auto", True)),
                 "sfolder": nice(self._sfolder()), "fs": bool(self._cfg.get("fs_key")),
                 "commercial": bool(self._cfg.get("commercial", True)), "ssrc": self._ssrc(),
+                "linked": self._linked(),
                 "news": self._cfg.get("seen_ver") != VERSION, "tour_offer": self._tour_offer(), "tour_done": self._cfg.get("tour") == "done",
                 **self._base_state()}
 
@@ -2522,6 +2534,58 @@ class Api:
         threading.Thread(target=run, daemon=True).start()
         return True
 
+    # -- carpetas vinculadas (2.1): se ven en la biblioteca donde están; la app no escribe, mueve ni renombra nada ahí.
+    # Son las mismas "extra" que las carpetas viejas que se dejaron donde estaban.
+    LINK_MAX = 20
+
+    def _linked(self):
+        with self._lib.lock:
+            paths = [x["path"] for x in self._lib.items.values()]
+        out = []
+        for i, (p, k) in enumerate(self._lib.extra):
+            out.append({"i": i, "path": nice(p), "kind": k, "n": sum(1 for q in paths if L.inside(q, p)),
+                        "ok": os.path.isdir(p)})
+        return out
+
+    def lib_linked(self):
+        return self._linked()
+
+    def lib_link_pick(self, kind):
+        """Elegir una carpeta tuya para ver en la biblioteca sin copiarla. kind: la pestaña (música o sonidos)."""
+        b = self._base()
+        if not b or self._moving:
+            return {"ok": False, "msg": "esperá a que termine lo que se está haciendo."}
+        if len(self._lib.extra) >= self.LINK_MAX:
+            return {"ok": False, "msg": f"podés vincular hasta {self.LINK_MAX} carpetas."}
+        try:
+            r = self._main.create_file_dialog(webview.FileDialog.FOLDER, directory=str(music_dir()))
+        except Exception:
+            r = None
+        if not r:
+            return None
+        p = Path(os.path.abspath(str(r[0] if isinstance(r, (list, tuple)) else r)))
+        if not base_ok(p):
+            return {"ok": False, "msg": "esa carpeta no se puede vincular: elegí una tuya."}
+        if L.inside(p, b):
+            return {"ok": False, "msg": "esa carpeta ya es parte de tu carpeta YO-Tengo."}
+        if any(L.inside(p, q) or L.inside(q, p) for q, _ in self._lib.extra):
+            return {"ok": False, "msg": "esa carpeta ya está vinculada (o está adentro de una vinculada)."}
+        ex = [list(x) for x in self._lib.extra] + [[str(p), "snd" if kind == "snd" else "music"]]
+        self._cfg["extra"] = ex
+        save_cfg(self._cfg)
+        self._apply_roots()                   # escanea y le da acceso a la ventana (la página se recarga)
+        return {"ok": True, "path": nice(p), "linked": self._linked()}
+
+    def lib_unlink(self, i):
+        """Quitar una carpeta vinculada: deja de verse en la biblioteca. No se borra nada."""
+        if self._moving or not isinstance(i, int) or not 0 <= i < len(self._lib.extra):
+            return {"ok": False}
+        ex = [list(x) for j, x in enumerate(self._lib.extra) if j != i]
+        self._cfg["extra"] = ex
+        save_cfg(self._cfg)
+        self._apply_roots()
+        return {"ok": True, "linked": self._linked()}
+
     def lib_trash(self):
         """"Borrar originales": manda a la Papelera solo lo que se acaba de sumar copiando, y solo si la copia
         está entera en la carpeta YO-Tengo."""
@@ -3015,7 +3079,25 @@ PYWEBVIEW_CALLS = {"pywebviewMoveWindow", "pywebviewEventHandler", "pywebviewAsy
                    "pywebviewStateUpdate", "pywebviewStateDelete"}
 
 
-def harden_webview(allowed, on_core=None, on_files=None):
+def keep_on_screen(win, x, y):
+    """Arrastrar la ventana: queda adentro del área visible del monitor donde está el mouse
+    (se puede pasar a otro monitor, pero no salirse por ningún borde). x, y en píxeles lógicos, como los da pywebview."""
+    try:
+        h = hwnd_of(win)
+        sc = dpi_scale(h)
+        r = win_rect(h)
+        w, ht = r.right - r.left, r.bottom - r.top
+        pt = wintypes.POINT()
+        user32.GetCursorPos(ctypes.byref(pt))
+        wa = work_area(user32.MonitorFromPoint(pt, 2))      # MONITOR_DEFAULTTONEAREST
+        px = min(max(int(x * sc), wa.left), wa.right - w)
+        py = min(max(int(y * sc), wa.top), wa.bottom - ht)
+        return px / sc, py / sc
+    except Exception:
+        return x, y
+
+
+def harden_webview(allowed, on_core=None, on_files=None, on_move=None):
     """Cierra el puente entre las páginas y Python (pywebview 6.2 no lo hace solo):
     - solo se aceptan mensajes de las páginas propias de la app (servidor local);
     - solo se pueden llamar los nombres exactos de la lista de cada ventana;
@@ -3030,6 +3112,11 @@ def harden_webview(allowed, on_core=None, on_files=None):
     call = edge.js_bridge_call
 
     def guarded_call(window, func_name, param, value_id):
+        if func_name == "pywebviewMoveWindow" and on_move:
+            try:
+                param = list(on_move(window, *param))
+            except Exception:
+                pass
         if func_name in PYWEBVIEW_CALLS or func_name in allowed(window):
             return call(window, func_name, param, value_id)
         log("llamada rechazada:", func_name)
@@ -3115,7 +3202,8 @@ def main():
     webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = False
     harden_webview(lambda w: MAIN_CALLS if w is api._main else BUB_CALLS if w is api._bub else set(),
                    on_core=lambda w, core: api._on_core(core) if w is api._main else None,
-                   on_files=lambda w, paths: api._dropped.extend(paths[:2000]) if w is api._main else None)
+                   on_files=lambda w, paths: api._dropped.extend(paths[:2000]) if w is api._main else None,
+                   on_move=lambda w, x, y: keep_on_screen(w, x, y) if w is api._main else (x, y))
     sc = (user32.GetDpiForSystem() or 96) / 96
     wa = work_area(user32.MonitorFromPoint(wintypes.POINT(0, 0), 1))
     size = api._cfg.get("size")

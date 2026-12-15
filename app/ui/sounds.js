@@ -23,6 +23,7 @@ const sndFavCount=()=>sFavs.length;
 function paintFs(){
   $("fsOff").hidden=sFs;$("fsOn").hidden=!sFs;$("fsErr").hidden=true;
   if(sFs)$("fsOff").replaceChildren();else if(!$("fsOff").firstChild)$("fsOff").append(connCard());
+  if(window.optSums)optSums();
 }
 async function loadSndFavs(){
   await ready();
@@ -102,7 +103,7 @@ function fsNotice(){
   a.onclick=()=>{const c=connCard();s.replaceWith(c);c.querySelector("input").focus();};
   return s;
 }
-/* conectar freesound, paso a paso: crear cuenta · pedir la clave (con los textos para copiar) · traer la clave.
+/* conectar freesound (2.1): arriba la clave; abajo cómo conseguirla en 3 pasos y un prompt para tu IA.
    Mientras la tarjeta se ve, la app mira el portapapeles: si copiaste la clave, la ofrece sola.
    La clave nunca pasa por la página: Python dice solo sus últimos 4 caracteres y conecta él mismo. */
 function connCard(){
@@ -110,14 +111,14 @@ function connCard(){
   const step=(n,...kids)=>{const s=el("div","st"),d=el("div");d.append(...kids);s.append(el("i",null,String(n)),d);return s;};
   const reg=rich("button","lnk","crear {ext}");reg.onclick=async()=>{await ready();api().fs_register();};
   const form=rich("button","lnk","abrir formulario {ext}");form.onclick=async()=>{await ready();api().fs_apply();};
-  const cps=el("div","cps"),cN=el("button",null,"copiar Name"),cD=el("button",null,"copiar Description");
+  const cps=el("div","cps"),cN=el("button",null,"copiar nombre"),cD=el("button",null,"copiar descripción");
   const cp=async w=>{await ready();let ok=false;try{ok=await api().fs_copy(w);}catch(_){}
-    toast(ok?`copiado: pegalo en "${w==="name"?"Name":"Description"}"`:"no se pudo copiar.");};
+    toast(!ok?"no se pudo copiar.":w==="prompt"?"copiado: pegáselo a tu asistente de IA":`copiado: pegalo en "${w==="name"?"Name":"Description"}"`);};
   cN.onclick=()=>cp("name");cD.onclick=()=>cp("desc");cps.append(cN,cD);
   const found=el("div","found"),fTxt=el("div"),fGo=el("button","sb","conectar con esta clave"),fRow=el("div","row");
   found.hidden=true;fRow.append(fGo);found.append(fTxt,fRow);
   const row=el("div","row"),inp=el("input","in"),go=el("button","sb","conectar"),err=el("div","err");
-  inp.type="password";inp.placeholder="o pegala acá";inp.autocomplete="off";inp.spellcheck=false;go.disabled=true;err.hidden=true;
+  inp.type="password";inp.placeholder="pegá tu clave";inp.autocomplete="off";inp.spellcheck=false;go.disabled=true;err.hidden=true;
   inp.addEventListener("input",()=>{go.disabled=inp.value.trim().length<20;err.hidden=true;});
   inp.addEventListener("keydown",e=>{if(e.key==="Enter"&&!go.disabled)go.click();});
   const fail=m=>{err.textContent=m;err.hidden=false;};
@@ -134,12 +135,15 @@ function connCard(){
     fGo.disabled=false;fGo.textContent="conectar con esta clave";fail(r.msg);
   };
   row.append(inp,go);
-  const s3=el("div");s3.append(T("copiá el "),el("b",null,"Client secret / Api key"),T(" (el largo, no el Client id). volvé a la app: si está copiado, lo encuentro solo."));
-  c.append(el("b",null,"conectá freesound (2 minutos, una sola vez)"),
-    step(1,T("cuenta gratis en freesound.org · "),reg,el("div",null,"si ya tenés, seguí.")),
-    step(2,T("pedí tu clave · "),form,el("div",null,"copiá y pegá en cada campo:"),cps,el("div",null,"URL y Callback URL: dejalos vacíos · aceptá los términos y enviá.")),
-    step(3,s3),found,row,err,
-    el("small",null,"miro el portapapeles solo mientras esta tarjeta está abierta y no guardo nada. tu clave se guarda cifrada en esta compu y solo viaja a freesound.org."));
+  const s3=el("div");s3.append(T("copiá la clave larga ("),el("b",null,"Client secret / Api key"),T(") y pegala arriba. si la copiás, la encuentro sola."));
+  const ai=el("div","ai"),aiB=el("button",null,"copiar prompt");aiB.onclick=()=>cp("prompt");
+  ai.append(el("span",null,"¿te ayuda tu IA? copiale este pedido y te guía paso a paso."),aiB);
+  c.append(el("b",null,"conectá freesound"),row,found,err,
+    el("div","how","cómo conseguir tu clave (gratis, 2 minutos):"),
+    step(1,T("creá tu cuenta · "),reg),
+    step(2,T("pedí tu clave · "),form,el("div",null,"completá con estos dos textos y dejá lo demás vacío:"),cps),
+    step(3,s3),ai,
+    el("small",null,"miro el portapapeles solo mientras esto está abierto y no guardo nada. tu clave queda cifrada en esta compu y solo viaja a freesound.org."));
   /* portapapeles: cada un segundo y medio, y al volver a la ventana; solo si la tarjeta se ve */
   let last="";
   const check=async()=>{
