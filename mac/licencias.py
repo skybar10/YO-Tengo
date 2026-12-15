@@ -7,20 +7,43 @@
 - PyObjC (MIT) y typing_extensions (PSF): se copian del paquete instalado, tal como vienen.
 - LAME (LGPL), que va adentro de ffmpeg: de su código fuente.
 - Dónde está el código fuente de ffmpeg y LAME, que la licencia LGPL pide ofrecer."""
+import hashlib
 import importlib.metadata as md
+import io
+import json
 import shutil
 import sys
+import tarfile
+import urllib.request
 from pathlib import Path
 
 out, fuentes = Path(sys.argv[1]), Path(sys.argv[2])
 out.mkdir(parents=True, exist_ok=True)
+LIC = ("LICENSE", "LICENCE", "COPYING")
+
+
+def de_las_fuentes(dist, version):
+    """Algunos paquetes (pyobjc-core) no traen la licencia instalada: se saca de su código fuente
+    oficial en PyPI, de esa misma versión, comprobando la huella que publica PyPI."""
+    with urllib.request.urlopen(f"https://pypi.org/pypi/{dist}/{version}/json", timeout=60) as r:
+        sdist = next(u for u in json.load(r)["urls"] if u["packagetype"] == "sdist")
+    with urllib.request.urlopen(sdist["url"], timeout=120) as r:
+        data = r.read()
+    if hashlib.sha256(data).hexdigest() != sdist["digests"]["sha256"]:
+        sys.exit(f"ERROR: la huella del código fuente de {dist} no coincide")
+    with tarfile.open(fileobj=io.BytesIO(data)) as t:
+        m = [m for m in t.getmembers() if m.isfile() and m.name.count("/") == 1
+             and m.name.rsplit("/", 1)[1].upper().startswith(LIC)]
+        return [t.extractfile(x).read().decode("utf-8") for x in m]
+
 
 for dist, nombre in (("pyobjc-core", "PyObjC-MIT.txt"), ("typing_extensions", "typing_extensions-PSF.txt")):
     d = md.distribution(dist)
-    lic = [f for f in (d.files or []) if f.name.upper().startswith(("LICENSE", "COPYING"))]
-    if not lic:
+    textos = [Path(f.locate()).read_text(encoding="utf-8") for f in (d.files or []) if f.name.upper().startswith(LIC)]
+    textos = textos or de_las_fuentes(dist, d.version)
+    if not textos:
         sys.exit(f"ERROR: no encontré la licencia de {dist}")
-    texto = "\n\n".join(Path(f.locate()).read_text(encoding="utf-8") for f in lic)
+    texto = "\n\n".join(textos)
     (out / nombre).write_text(f"{dist} {d.version}\n\n{texto}", encoding="utf-8")
     print("licencia:", dist, d.version)
 

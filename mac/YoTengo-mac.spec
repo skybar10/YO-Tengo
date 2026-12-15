@@ -14,7 +14,7 @@ APP = os.path.join(ROOT, "app")
 BUILD = os.path.join(ROOT, "build")
 with open(os.path.join(APP, "main.py"), encoding="utf-8") as f:
     VERSION = re.search(r'^VERSION = "([^"]+)"', f.read(), re.M).group(1)
-MIN_MACOS = os.environ.get("MACOSX_DEPLOYMENT_TARGET", "11.0")
+MIN_MACOS = "12.0"           # deno 2.9 pide macOS 12 (yt-dlp y ffmpeg andan desde el 11)
 
 a = Analysis(
     [os.path.join(APP, "main_mac.py")],

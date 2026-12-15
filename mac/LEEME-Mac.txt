@@ -2,7 +2,8 @@ YO-Tengo para Mac · Ni_cO
 =========================
 
 Música y sonidos libres para tus videos, y tu propio material, ordenado en tu compu.
-Gratis y de código abierto (GPL v3). Es para Mac con chip Apple (M1, M2, M3, M4…).
+Gratis y de código abierto (GPL v3). Es para Mac con chip Apple (M1, M2, M3, M4…)
+y macOS 12 (Monterey) o más nuevo.
 
 Esta es la primera versión para Mac: todavía no tiene la burbuja ni se pueden arrastrar
 los archivos de la app a otro programa (para usarlos, abrí la carpeta YO-Tengo desde opciones).
