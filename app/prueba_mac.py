@@ -55,14 +55,21 @@ def correr(modo):
     salida = Path(os.environ.get("YOTENGO_PRUEBA_SALIDA") or tempfile.mkdtemp(prefix="yotengo-prueba-"))
     salida.mkdir(parents=True, exist_ok=True)
     r = Resultados(salida)
-    if modo == "codigo":
-        prueba_codigo(r)
-    elif modo == "ventana":
-        prueba_ventana(r)
-    else:
+    if modo not in ("codigo", "ventana"):
         print("modo desconocido:", modo)
         return 2
+    pantalla(salida / "pantalla-antes.png")
+    prueba_codigo(r) if modo == "codigo" else prueba_ventana(r)
+    time.sleep(2)
+    pantalla(salida / "pantalla-despues.png")       # si macOS pidió algún permiso, el aviso queda a la vista
     return r.cerrar()
+
+
+def pantalla(ruta):
+    try:
+        subprocess.run(["/usr/sbin/screencapture", "-x", str(ruta)], timeout=20)
+    except Exception:
+        pass
 
 
 # ---------------------------------------------------------------- sin ventana
@@ -268,7 +275,9 @@ def prueba_ventana(r):
     M.CFG_FILE.write_text(json.dumps({"terms": M.TERMS, "base": str(base), "ia_note": True, "tour": "done",
                                       "seen_ver": M.VERSION, "tip_seen": True}), encoding="utf-8")
     salida = r.salida
-    threading.Timer(150, lambda: os._exit(3)).start()       # si algo se cuelga, la prueba no queda abierta
+    reloj = threading.Timer(150, lambda: os._exit(3))       # si algo se cuelga, la prueba no queda abierta
+    reloj.daemon = True
+    reloj.start()
 
     def despues(api):
         try:
@@ -279,7 +288,7 @@ def prueba_ventana(r):
             time.sleep(3)
             js = api._main.evaluate_js
             r.check("foto: inicio", lambda: foto(api._main, salida / "1-inicio.png"))
-            subprocess.run(["/usr/sbin/screencapture", "-x", str(salida / "pantalla.png")], timeout=20)
+            pantalla(salida / "pantalla-ventana.png")
 
             def escondido():
                 d = js("(()=>{const s=id=>getComputedStyle(document.getElementById(id)).display;"
@@ -340,4 +349,5 @@ def prueba_ventana(r):
             api.close()
 
     P.arrancar(despues)
+    reloj.cancel()
     r.check("la app se cierra", lambda: True)

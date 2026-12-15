@@ -365,7 +365,7 @@ class ServidorBiblioteca:
 
     def iniciar(self, lib):
         import bottle
-        from socketserver import ThreadingMixIn
+        from socketserver import TCPServer, ThreadingMixIn
         from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
         token = secrets.token_urlsafe(24)
         app = bottle.Bottle()
@@ -388,6 +388,13 @@ class ServidorBiblioteca:
 
         class Hilos(ThreadingMixIn, WSGIServer):
             daemon_threads = True
+
+            def server_bind(self):
+                # como WSGIServer, pero sin averiguar el nombre de la compu (socket.getfqdn):
+                # esa consulta puede hacer que macOS pregunte por la "red local"
+                TCPServer.server_bind(self)
+                self.server_name, self.server_port = "127.0.0.1", self.server_address[1]
+                self.setup_environ()
 
         srv = make_server("127.0.0.1", 0, app, server_class=Hilos, handler_class=Callado)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
