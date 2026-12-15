@@ -28,6 +28,7 @@ LZMANumFastBytes=273
 WizardStyle=modern
 ShowLanguageDialog=no
 CloseApplications=yes
+RestartApplications=no
 ; avisa a Windows que refresque los íconos (escritorio, menú Inicio, barra de tareas)
 ChangesAssociations=yes
 VersionInfoVersion=2.0.2.0
@@ -59,6 +60,8 @@ Name: "{autodesktop}\YO-Tengo"; Filename: "{app}\YoTengo.exe"; Tasks: desktopico
 [Run]
 Filename: "{app}\YoTengo.exe"; Description: "Abrir YO-Tengo"; Flags: nowait postinstall skipifsilent
 Filename: "{app}\LEEME.txt"; Description: "Leer el LEEME"; Flags: postinstall shellexec skipifsilent unchecked
+; actualización desde la app (/reabrir=1): corre sin preguntas y vuelve a abrir YO-Tengo
+Filename: "{app}\YoTengo.exe"; Flags: nowait; Check: Reabrir
 
 [InstallDelete]
 Type: files; Name: "{app}\bin\ffmpeg.exe"
@@ -75,3 +78,11 @@ Type: files; Name: "{autodesktop}\yo tengo.lnk"
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\bin"
 Type: filesandordirs; Name: "{userappdata}\YoTengo"
+Type: filesandordirs; Name: "{localappdata}\YoTengo\actualizacion"
+Type: dirifempty; Name: "{localappdata}\YoTengo"
+
+[Code]
+function Reabrir: Boolean;
+begin
+  Result := ExpandConstant('{param:reabrir|0}') = '1';
+end;

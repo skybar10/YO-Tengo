@@ -207,8 +207,24 @@ Ventana
 Opciones (el engranaje, arriba en la ventana)
   Tema claro u oscuro, carpeta YO-Tengo, burbuja encima o debajo de las
   ventanas, "volver a la burbuja" (apagado de fábrica) y "ver el recorrido
-  de nuevo".
+  de nuevo" y actualizaciones.
   La primera vez que abrís una versión nueva aparecen sus novedades.
+
+Versiones nuevas de YO-Tengo
+  Al abrir, una vez por día, la app se fija en GitHub si hay una versión
+  nueva. Si la hay, aparece una franja arriba de la ventana:
+    - "qué trae" abre la página de la versión en el navegador.
+    - "actualizar" la baja mientras seguís usando la app.
+    - "ahora no" la calla hasta la versión siguiente. En opciones sigue
+      disponible.
+  Cuando terminó de bajar: "instalar ahora" cierra la app, la instala (solo
+  ves la barra de progreso) y la vuelve a abrir con sus novedades. Tu
+  configuración, tus favoritos y tus archivos se conservan. "luego" la deja
+  guardada y la ofrece la próxima vez que abras la app.
+  Antes de instalar, la app comprueba que la versión esté firmada por Ni_cO.
+  Si la firma no coincide, no la instala.
+  En opciones → actualizaciones: "buscar" se fija en el momento, y
+  "avisarme" apaga la búsqueda automática.
 
 Apoyar (el corazón, abajo en la ventana)
   Abre su propia ventana con quienes hacen posible YO-Tengo: Internet
@@ -221,7 +237,7 @@ Apoyar (el corazón, abajo en la ventana)
 
 Si algo deja de bajar
   Los sitios cambian seguido. Tocá "actualizar" (abajo a la derecha de la
-  ventana) para poner al día el motor de descarga. La app solo instala la
+  ventana) para poner al día el motor de descarga (yt-dlp). La app solo instala la
   actualización si está firmada por sus autores.
 
 
@@ -254,7 +270,10 @@ PRIVACIDAD
 - No pide cuentas, no usa contraseñas ni cookies del navegador.
 - No manda estadísticas ni datos tuyos a ningún lado. Solo se conecta a
   Internet Archive (música libre), a Freesound (si lo conectaste), al sitio
-  del video que pegaste y a GitHub cuando tocás "actualizar".
+  del video que pegaste y a GitHub: una vez por día, para ver si hay una
+  versión nueva de la app ("avisarme", en opciones, lo apaga), y cuando
+  tocás "actualizar". GitHub ve que alguien preguntó, pero la app no le
+  manda ningún dato tuyo.
 - Tus archivos quedan en tu compu. La app solo escribe, mueve o renombra
   adentro de tu carpeta YO-Tengo. Lo que dejaste en otra carpeta solo lo
   lee. "borrar originales" manda a la Papelera de reciclaje, nunca borra
@@ -268,8 +287,10 @@ PRIVACIDAD
 - Lo único que guarda es la carpeta, el formato, tus favoritos, las
   opciones (incluido "seguir solo"), el tamaño de la ventana, la posición
   de la burbuja, que aceptaste la licencia, si ya viste el recorrido,
-  cuántas descargas van (hasta mostrar el aviso de apoyar) y tu clave de
-  Freesound (cifrada), en %APPDATA%\YoTengo\config.json; y
+  cuántas descargas van (hasta mostrar el aviso de apoyar), qué día buscó
+  versiones nuevas y tu clave de Freesound (cifrada), en
+  %APPDATA%\YoTengo\config.json; el instalador de una versión nueva, hasta
+  instalarla, en %LOCALAPPDATA%\YoTengo\actualizacion; y
   la lista de tu biblioteca (títulos, artistas, tipos), en
   %APPDATA%\YoTengo\biblioteca.json. Las actualizaciones lo respetan; se
   borra al desinstalar. Tus archivos de música y sonidos no se borran.

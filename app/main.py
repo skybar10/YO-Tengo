@@ -22,6 +22,8 @@ from pathlib import Path
 
 import webview
 
+import ed25519
+import firma_publica
 import library as L
 import pgpverify
 
@@ -1246,6 +1248,97 @@ def check_ytdlp():
         pass
 
 
+# ---------------------------------------------------------------- actualizaciones de la app
+# La app le pregunta a GitHub cuál es la última versión publicada en Releases (no manda ningún dato).
+# Solo instala un instalador cuya huella esté firmada con la clave de Ni_cO (firma_publica.py):
+# aunque alguien entrara a la cuenta de GitHub, no podría hacer pasar una actualización falsa.
+# YT_APP_RELEASES (solo en desarrollo) sirve para probar con un servidor local; la firma se exige igual.
+APP_PAGE = "https://github.com/skybar10/YO-Tengo/releases"
+APP_RELEASES = (not FROZEN and os.environ.get("YT_APP_RELEASES")) or APP_PAGE
+UPD_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / ("YoTengo" if FROZEN else "YoTengo-dev") / "actualizacion"
+UPD_MAX = 200 << 20
+SETUP_NAME = "YoTengo-Setup.exe"
+
+
+class UpdCancel(Exception):
+    pass
+
+
+def app_version_key(v):
+    m = re.fullmatch(r"v?(\d{1,4})\.(\d{1,4})\.(\d{1,4})", v or "")
+    return tuple(int(x) for x in m.groups()) if m else None
+
+
+def app_newer(v):
+    k = app_version_key(v)
+    return bool(k) and k > app_version_key(VERSION)
+
+
+def app_latest():
+    """Número de la última versión publicada ("2.0.3"), o None si todavía no hay ninguna."""
+    with http(f"{APP_RELEASES}/latest", 15) as r:
+        final = urllib.parse.urlsplit(r.geturl())
+    if APP_RELEASES == APP_PAGE and final.hostname != "github.com":
+        return None
+    tag = final.path.rstrip("/").rsplit("/", 1)[-1]
+    return tag[1:] if tag.startswith("v") and app_version_key(tag) else None
+
+
+def app_signed_sha(text, sig, v):
+    """La huella del instalador, solo si el texto está firmado por Ni_cO y dice esta misma versión."""
+    if not ed25519.verify(bytes.fromhex(firma_publica.PUBLICA), text, sig):
+        return None
+    lines = text.decode("utf-8", "replace").split("\n")
+    if len(lines) != 3 or lines[0] != f"YO-Tengo {v}" or lines[2] != "":
+        return None
+    m = re.fullmatch(r"([0-9a-f]{64})  " + re.escape(SETUP_NAME), lines[1])
+    return m.group(1) if m else None
+
+
+def file_sha(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while chunk := f.read(1 << 20):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def app_fetch(v, progress, stop):
+    """Baja el instalador de la versión v y lo comprueba. Devuelve (ruta, huella); si algo no cierra, lanza un error."""
+    base = f"{APP_RELEASES}/download/v{v}"
+    with http(f"{base}/SHA256.txt") as r:
+        text = read_capped(r, 4096)
+    with http(f"{base}/SHA256.txt.firma") as r:
+        sig = bytes.fromhex(read_capped(r, 1024).decode("ascii").strip())
+    want = app_signed_sha(text, sig, v)
+    if not want:
+        raise ValueError("firma")
+    UPD_DIR.mkdir(parents=True, exist_ok=True)
+    dest = UPD_DIR / f"YoTengo-Setup-{v}.exe"
+    part = UPD_DIR / f"YoTengo-Setup-{v}.part"
+    try:
+        h, size = hashlib.sha256(), 0
+        with http(f"{base}/{SETUP_NAME}", 60) as r, open(part, "wb") as f:
+            total = int(r.headers.get("Content-Length") or 0)
+            if total > UPD_MAX:
+                raise ValueError("grande")
+            while chunk := r.read(1 << 16):
+                if stop():
+                    raise UpdCancel()
+                size += len(chunk)
+                if size > UPD_MAX:
+                    raise ValueError("grande")
+                h.update(chunk)
+                f.write(chunk)
+                progress(size, total)
+        if h.hexdigest() != want:
+            raise ValueError("huella")
+        os.replace(part, dest)
+        return dest, want
+    finally:
+        part.unlink(missing_ok=True)
+
+
 # ---------------------------------------------------------------- app
 # La interfaz de cada ventana solo puede llamar estas funciones (ver harden_webview).
 MAIN_CALLS = {"info", "download", "open_folder", "choose_folder", "update", "close",
@@ -1256,7 +1349,7 @@ MAIN_CALLS = {"info", "download", "open_folder", "choose_folder", "update", "clo
               "free_home", "snd_home", "seen_news", "open_support", "tip_take",
               "lib_list", "lib_edit", "lib_show", "lib_add_pick", "lib_add_drop", "lib_add", "lib_trash",
               "base_pick", "base_set", "base_change", "fs_clip", "fs_clip_connect", "fs_copy", "fs_register",
-              "tour_start", "tour_end"}
+              "tour_start", "tour_end", "upd_check", "upd_get", "upd_cancel", "upd_install", "upd_skip", "upd_page"}
 BUB_CALLS = {"info", "paste", "bub_download", "open_folder", "bub_open", "bub_inside", "bub_press", "bub_music"}
 FAV_MAX_TRACKS, FAV_MAX_ALBUMS, BATCH_MAX = 2000, 500, 1000
 SFAV_MAX = 2000
@@ -1294,6 +1387,8 @@ class Api:
         self._base_pick = None   # carpeta elegida en el aviso inicial, antes de "listo"
         self._moving = False     # mudando carpetas (ordenar lo viejo o cambiar la carpeta YO-Tengo)
         self._move_done = None   # aviso de la última mudanza, por si la ventana no lo vio
+        self._upd = {"phase": None, "p": 0}   # actualización de la app: None, "get" (bajando), "ready", "fail"
+        self._upd_stop = False
         # viene de una versión anterior (ya había aceptado una licencia): sus carpetas viejas se ofrecen.
         # Se decide al abrir: alguien nuevo acepta la licencia antes de elegir carpeta y no tiene nada viejo.
         self._upgrader = "terms" in self._cfg
@@ -1762,6 +1857,7 @@ class Api:
             log("sin aviso de foco:", e)
         self._apply_pin()
         self._js(self._main, "init", self.state())
+        threading.Thread(target=self._upd_boot, daemon=True).start()
 
     def _on_deactivate(self):
         """Si la ventana se abrió desde la burbuja y pasás a otra ventana, vuelve a ser burbuja."""
@@ -1930,7 +2026,7 @@ class Api:
             if self._glass:
                 glass_tone(hwnd_of(self._main), dark)
             self._js(self._bub, "theme", self._cfg["theme"])
-        elif key in ("bub_top", "bub_return", "auto", "commercial"):
+        elif key in ("bub_top", "bub_return", "auto", "commercial", "upd_auto"):
             self._cfg[key] = bool(value)
         elif key == "pin":
             self._cfg["pin"] = bool(value)
@@ -2484,6 +2580,144 @@ class Api:
         if not v or len(v) < 30:
             return {"ok": False, "msg": "no encontré la clave en el portapapeles. copiala de nuevo."}
         return self.fs_connect(v)
+
+    # -- actualizaciones de la app
+    def _upd_state(self, banner=None):
+        new = self._cfg.get("upd_new") if app_newer(self._cfg.get("upd_new")) else None
+        ph = self._upd["phase"]
+        if banner is None:                    # la franja: versión nueva no callada con "ahora no", o una descarga en curso o lista
+            banner = bool(ph) or bool(new and new != self._cfg.get("upd_skip"))
+        return {"cur": VERSION, "v": new, "phase": ph, "p": self._upd["p"],
+                "auto": self._cfg.get("upd_auto", True), "banner": banner}
+
+    def _upd_push(self, banner=None):
+        self._js(self._main, "upd", self._upd_state(banner))
+
+    def _upd_ready_file(self):
+        """El instalador ya bajado y comprobado, si sigue ahí y es de una versión más nueva."""
+        r = self._cfg.get("upd_file")
+        if isinstance(r, dict) and app_newer(r.get("v")):
+            f = UPD_DIR / f"YoTengo-Setup-{r['v']}.exe"
+            if f.is_file():
+                return f, r
+        return None, None
+
+    def _upd_boot(self):
+        """Al abrir: limpia lo de una actualización ya instalada, ofrece la que quedó bajada
+        y, una vez por día (si "avisarme" está prendido), busca una versión nueva."""
+        f, r = self._upd_ready_file()
+        if f:
+            self._upd["phase"] = "ready"
+            self._cfg["upd_new"] = r["v"]
+            self._upd_push()
+            return
+        if self._cfg.pop("upd_file", None) is not None or not app_newer(self._cfg.get("upd_new")):
+            self._cfg.pop("upd_new", None)
+            save_cfg(self._cfg)
+        def clean():                          # el instalador que reabrió la app ya terminó; no se toca una descarga en curso
+            time.sleep(30)
+            if self._upd["phase"] is None and not self._quitting:
+                shutil.rmtree(UPD_DIR, ignore_errors=True)
+        threading.Thread(target=clean, daemon=True).start()
+        today = time.strftime("%Y-%m-%d")
+        if self._cfg.get("upd_auto", True) and self._cfg.get("upd_day") != today:
+            try:
+                v = app_latest()
+            except Exception:
+                v = None                      # sin internet: se intenta al abrir de nuevo
+            else:
+                self._cfg["upd_day"] = today
+                self._cfg["upd_new"] = v if app_newer(v) else None
+                save_cfg(self._cfg)
+        self._upd_push()
+
+    def upd_check(self):
+        """Botón "buscar" de opciones: busca ahora, aunque ya se haya buscado hoy."""
+        if self._upd["phase"] in ("get", "ready"):
+            return {**self._upd_state(True), "msg": ""}
+        try:
+            v = app_latest()
+        except Exception:
+            return {**self._upd_state(), "msg": "no se pudo buscar. probá más tarde."}
+        self._cfg["upd_day"] = time.strftime("%Y-%m-%d")
+        self._cfg["upd_new"] = v if app_newer(v) else None
+        self._cfg.pop("upd_skip", None)       # quien busca a propósito quiere verla, aunque antes dijo "ahora no"
+        save_cfg(self._cfg)
+        new = self._cfg["upd_new"]
+        return {**self._upd_state(bool(new)), "msg": f"versión nueva: {new}" if new else f"ya tenés la última versión ({VERSION})."}
+
+    def upd_get(self):
+        v = self._cfg.get("upd_new")
+        if self._upd["phase"] == "get" or not app_newer(v):
+            return self._upd_state()
+        self._upd.update(phase="get", p=0)
+        self._upd_stop = False
+
+        def progress(size, total):
+            p = int(size * 100 / total) if total else 0
+            if p != self._upd["p"]:
+                self._upd["p"] = p
+                self._upd_push(True)
+
+        def work():
+            try:
+                f, sha = app_fetch(v, progress, lambda: self._upd_stop or self._quitting)
+            except UpdCancel:
+                self._upd.update(phase=None, p=0)
+                self._upd_push(True)
+                return
+            except Exception as e:
+                log("no se pudo bajar la actualización:", e)
+                self._upd.update(phase="fail", p=0)
+                self._upd_push(True)
+                return
+            self._cfg["upd_file"] = {"v": v, "sha": sha}
+            save_cfg(self._cfg)
+            self._upd.update(phase="ready", p=100)
+            self._upd_push(True)
+
+        threading.Thread(target=work, daemon=True).start()
+        return self._upd_state(True)
+
+    def upd_cancel(self):
+        self._upd_stop = True
+        if self._upd["phase"] == "fail":
+            self._upd.update(phase=None, p=0)
+        return self._upd_state(False)
+
+    def upd_skip(self):
+        """"ahora no": la franja no vuelve hasta la versión siguiente (en opciones sigue disponible)."""
+        if self._cfg.get("upd_new"):
+            self._cfg["upd_skip"] = self._cfg["upd_new"]
+            save_cfg(self._cfg)
+        return self._upd_state(False)
+
+    def upd_page(self):
+        v = self._cfg.get("upd_new")
+        webbrowser.open(f"{APP_PAGE}/tag/v{v}" if app_newer(v) else APP_PAGE)
+
+    def upd_install(self):
+        """Cierra la app y corre el instalador ya comprobado: solo la barra de progreso, y reabre la app."""
+        if self._dl.busy or self._moving:
+            return {"ok": False, "msg": "esperá a que termine lo que se está haciendo."}
+        f, r = self._upd_ready_file()
+        try:
+            if not f or file_sha(f) != r.get("sha"):
+                raise ValueError("huella")
+            subprocess.Popen([str(f), "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/reabrir=1"],
+                             cwd=str(UPD_DIR), close_fds=True,
+                             # la app que reabre el instalador no hereda el entorno de esta (PyInstaller)
+                             env={**{k: v for k, v in os.environ.items() if not k.startswith(("_PYI", "_MEIPASS"))},
+                                  "PYINSTALLER_RESET_ENVIRONMENT": "1"},
+                             creationflags=0x00000008 | 0x00000200)   # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+        except Exception as e:
+            log("no se pudo instalar la actualización:", e)
+            self._cfg.pop("upd_file", None)
+            save_cfg(self._cfg)
+            self._upd.update(phase="fail", p=0)
+            return {"ok": False, "msg": "no se pudo actualizar."}
+        threading.Timer(0.3, self._quit).start()
+        return {"ok": True}
 
     def update(self):
         if self._dl.busy:

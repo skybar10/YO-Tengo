@@ -60,13 +60,18 @@ Los programas de terceros no están en el repositorio. Van en `bin\`:
 
 Con eso listo, `installer.iss` arma el instalador en `out\`.
 
+### Versiones nuevas
+
+La app busca sola, una vez por día, la última versión publicada en Releases y la ofrece desde adentro. Solo instala un instalador firmado con la clave de Ni_cO, que no está en el repositorio. Las versiones se publican con `tools\publicar.py`. Una versión tuya, compilada con otra clave, no recibe estas actualizaciones.
+
 | Dónde | Qué hay |
 |---|---|
 | `app/main.py` | la app: ventana, burbuja, búsquedas y descargas |
 | `app/library.py` | la biblioteca y el orden de las carpetas |
 | `app/pgpverify.py` | verificación de la firma al actualizar yt-dlp |
 | `app/ui/` | la interfaz (HTML y JavaScript) |
-| `tools/` | íconos, códigos QR y escaneo de datos personales |
+| `app/ed25519.py`, `app/firma_publica.py` | comprobación de la firma de cada versión nueva |
+| `tools/` | íconos, códigos QR, escaneo de datos personales, clave de firma y publicación de versiones |
 
 ## Licencia
 

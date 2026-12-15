@@ -40,6 +40,14 @@
   .tb .w:hover,.tb .w[aria-pressed=true]{background:var(--hover);color:var(--ink)}
   .tb .w.on,.tb .w.on:hover{color:var(--red)}
   .tb .w.x:hover{background:#c42b1c;color:#fff}
+  /* actualización de la app (2.0.2): franja entre la barra de título y las pestañas */
+  .updb{flex:none;margin:0 16px 10px;padding:9px 12px;border-radius:12px;background:var(--field);border:1px solid rgba(255,59,48,.55);display:flex;gap:10px;align-items:flex-start;font-size:11.5px}
+  .updb[hidden]{display:none}
+  .updb>.uic{width:18px;height:18px;flex:none;color:var(--red);display:grid;margin-top:1px}.updb>.uic svg{width:100%;height:100%}
+  .updb>div{flex:1;min-width:0}.updb b{display:block;font-weight:600;line-height:1.45}
+  .updb .ua{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:3px;font-size:11px}.updb .ua .lnk.m{color:var(--mut)}.updb .ua .lnk.m:hover{color:var(--ink)}
+  .updp{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:10.5px;color:var(--mut)}.updp[hidden]{display:none}
+  .updp em{font-style:normal}.updp>span{flex:1;height:3px;border-radius:2px;background:var(--track);overflow:hidden}.updp i{display:block;height:100%;width:0;background:var(--red);transition:width .2s}
   /* pestañas y biblioteca */
   .tabsrow{display:flex;gap:6px;margin:0 16px 10px;flex:none}
   .tabs{flex:1;display:flex;gap:4px;padding:3px;border-radius:12px;background:var(--field);border:1px solid var(--fieldb)}
@@ -495,6 +503,8 @@
     <button class="w" id="toBub" title="achicar a burbuja (Esc)" data-ic="bub"></button>
     <button class="w x" id="wClose" title="cerrar" data-ic="x"></button>
   </div>
+  <div class="updb" id="updBar" role="status" hidden><span class="uic" id="updIc"></span><div><b id="updT"></b>
+    <div class="updp" id="updP" hidden><span><i id="updPi"></i></span><em id="updPn"></em></div><div class="ua" id="updA"></div></div></div>
   <div class="tabsrow">
     <div class="tabs" role="tablist">
       <button id="tabFree" role="tab" aria-selected="true" aria-label="música" data-tip="música" data-ic="music"></button>
@@ -557,7 +567,7 @@
           <button class="ic2" id="pQueue" title="cola y seguir solo"><span data-ic="qlist"></span><span class="badge" id="pQn" hidden>0</span></button></div>
     </div>
   </div>
-  <div class="ft"><span id="ver">v1.5</span><button class="lnk hrt" id="supBtn" title="apoyar a quienes hacen posible YO-Tengo"><span class="ii" data-ic="heart"></span>apoyar</button><button class="lnk" id="lic">licencia</button><button class="lnk" id="upd">actualizar</button></div>
+  <div class="ft"><span id="ver">v1.5</span><button class="lnk hrt" id="supBtn" title="apoyar a quienes hacen posible YO-Tengo"><span class="ii" data-ic="heart"></span>apoyar</button><button class="lnk" id="lic">licencia</button><button class="lnk" id="upd" title="actualizar yt-dlp, el programa que baja de youtube y otros sitios">actualizar</button></div>
   <div class="optp" id="optPanel" hidden>
     <h3>apariencia</h3>
     <div class="opt"><span>tema</span><span class="seg"><button id="thDark" aria-pressed="true">oscuro</button><button id="thLight" aria-pressed="false">claro</button></span></div>
@@ -574,6 +584,9 @@
     <div class="opt"><span>volver a la burbuja<small>si la abriste desde la burbuja y usás otra ventana</small></span><button class="sw" id="bRet" aria-pressed="true" title="volver a la burbuja"></button></div>
     <h3>recorrido</h3>
     <div class="opt"><span>ver el recorrido de nuevo<small>6 pasos, un minuto</small></span><button class="lnk" id="tourAgain">ver</button></div>
+    <h3>actualizaciones</h3>
+    <div class="opt"><span>versión instalada<b id="updCur"></b><small id="updSt"></small></span><button class="lnk" id="updChk">buscar</button></div>
+    <div class="opt"><span>avisarme<small>al abrir, una vez por día, se fija en github si hay una versión nueva</small></span><button class="sw" id="updAuto" aria-pressed="true" title="avisarme si hay una versión nueva"></button></div>
   </div>
   <div class="pop" id="pop" hidden></div>
   <div class="toast" id="toast"></div>

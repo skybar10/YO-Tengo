@@ -109,7 +109,7 @@ window.app={
     document.body.classList.toggle("solid",!s.glass);termsOk=!!s.terms;baseInfo=s;
     pref={fmt:s.fmt||"mp3",lfmt:s.lfmt||"mp3",norm:!!s.norm};
     auto=s.auto!==false;
-    opts=s;paintOpts();iaSeen=!!s.ia_note;
+    opts=s;paintOpts();iaSeen=!!s.ia_note;upd.cur=s.version;paintUpd();
     newsDue=!!s.news;$("newsT").textContent=`novedades de la ${s.version}`;
     /* quien ya vio el recorrido: las novedades se cierran con "listo" */
     $("newsTour").hidden=$("newsTR").hidden=!!s.tour_done;$("newsGo").textContent=s.tour_done?"listo":"omitir";$("newsGo").className=s.tour_done?"main":"sec";
@@ -1184,6 +1184,45 @@ $("chFolder").onclick=async()=>{
 $("upd").onclick=async()=>{const b=$("upd");b.disabled=true;b.textContent="buscando…";await ready();
   const r=await api().update();b.textContent="actualizar";b.disabled=false;toast(r.msg);};
 $("wClose").onclick=()=>api().close();
+/* ---------------------------------------------------------------- actualizaciones de la app (2.0.2)
+   main.py busca la versión nueva en github, la baja y comprueba la firma; acá solo se muestra.
+   franja: versión nueva → bajando (con avance) → lista para instalar; "ahora no" la calla hasta la siguiente, "luego" hasta que reabras. */
+let upd={cur:"",v:null,phase:null,p:0,auto:true,banner:false},updHide=false;
+function paintUpd(){
+  const s=upd,again=s.v&&(!s.phase||s.phase==="fail");
+  $("updCur").textContent=s.cur;
+  $("updSt").textContent=s.phase==="get"?`bajando la ${s.v}… ${s.p}%`:s.phase==="ready"?`la ${s.v} está lista para instalar`:s.v?`la ${s.v} está disponible`:"";
+  $("updChk").textContent=s.phase==="ready"?"instalar":again?"actualizar":s.phase==="get"?"bajando…":"buscar";
+  $("updChk").disabled=s.phase==="get";
+  $("updAuto").setAttribute("aria-pressed",s.auto!==false);
+  const bar=$("updBar");bar.hidden=!(s.banner&&!updHide&&(s.v||s.phase));
+  if(bar.hidden)return;
+  const L=(t,fn,m)=>{const b=el("button","lnk"+(m?" m":""),t);b.onclick=fn;return b;};
+  let ic="up",t=`versión nueva: ${s.v}`,acts=[L("qué trae",updPage),L("actualizar",updGet),L("ahora no",()=>updCall("upd_skip"),1)];
+  if(s.phase==="get"){ic="down";t=`bajando la ${s.v}`;acts=[L("cancelar",()=>updCall("upd_cancel"),1)];}
+  else if(s.phase==="ready"){ic="check";t=`la ${s.v} está lista`;acts=[L("instalar ahora",updInstall),L("luego",()=>{updHide=true;paintUpd();},1)];}
+  else if(s.phase==="fail"){ic="x";t="no se pudo actualizar";acts=[L("bajarla de la página",updPage),L("reintentar",updGet),L("cerrar",()=>updCall("upd_cancel"),1)];}
+  icon($("updIc"),ic);$("updT").textContent=t;
+  $("updP").hidden=s.phase!=="get";$("updPi").style.width=`${s.p||0}%`;$("updPn").textContent=`${s.p||0}%`;
+  $("updA").replaceChildren(...acts);
+}
+async function updCall(fn){await ready();let r=null;try{r=await api()[fn]();}catch(_){}if(r&&r.cur)upd=r;paintUpd();return r;}
+function updGet(){updHide=false;updCall("upd_get");}
+async function updPage(){await ready();api().upd_page();}
+async function updInstall(){
+  await ready();let r=null;try{r=await api().upd_install();}catch(_){}
+  if(r&&r.ok){$("updT").textContent="instalando… la app se vuelve a abrir sola";$("updA").replaceChildren();return;}
+  toast((r&&r.msg)||"no se pudo actualizar.");upd.phase="fail";updHide=false;upd.banner=true;paintUpd();
+}
+$("updChk").onclick=async()=>{
+  if(upd.phase==="ready"){updInstall();return;}
+  if(upd.v&&(!upd.phase||upd.phase==="fail")){updGet();return;}
+  const b=$("updChk");b.disabled=true;b.textContent="buscando…";
+  const r=await updCall("upd_check");b.disabled=false;
+  if(r){if(r.banner)updHide=false;toast(r.msg||"");}paintUpd();
+};
+$("updAuto").onclick=()=>{upd.auto=upd.auto===false;paintUpd();ready().then(()=>api().set_option("upd_auto",upd.auto));};
+window.app.upd=s=>{if(s.phase&&s.phase!==upd.phase)updHide=false;upd=s;paintUpd();};
 async function toBubble(){await ready();closePop();showOpts(false);await api().to_bubble();}
 $("toBub").onclick=toBubble;
 $("cDrag").innerHTML=GRIP;$("cDrag").addEventListener("pointerdown",e=>dragOut(e,"link"));

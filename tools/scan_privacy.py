@@ -40,6 +40,7 @@ def needles(terms):
 
 
 def main():
+    sys.stdout.reconfigure(errors="replace")   # la consola de Windows no tiene todos los caracteres
     ap = argparse.ArgumentParser()
     ap.add_argument("paths", nargs="+")
     ap.add_argument("-t", "--term", action="append", default=[])
