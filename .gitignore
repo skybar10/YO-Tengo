@@ -13,5 +13,6 @@
 !/app/
 !/licencias/
 !/tools/
+!/mac/
 __pycache__/
 *.pyc

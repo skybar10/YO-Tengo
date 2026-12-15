@@ -1,0 +1,343 @@
+# SPDX-FileCopyrightText: 2026 Ni_cO
+# SPDX-License-Identifier: GPL-3.0-only
+"""Pruebas de la versión de Mac, para correr en GitHub Actions (nadie del proyecto tiene una Mac a mano).
+
+    YOTENGO_PRUEBA=codigo   sin ventana: programas de ayuda, conversión, portapapeles, llavero, papelera,
+                            carpetas y el servidor de la biblioteca.
+    YOTENGO_PRUEBA=ventana  abre la app de verdad, saca fotos de la ventana, toca un botón, prueba que
+                            se escuche un archivo de la biblioteca y que la página no pueda irse a otro sitio.
+
+YOTENGO_PRUEBA_SALIDA: carpeta donde quedan resultados.json y las fotos. Devuelve 0 si todo lo esencial anduvo."""
+import json
+import os
+import re
+import subprocess
+import tempfile
+import threading
+import time
+import traceback
+import types
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+import plataforma_mac as P
+
+M, L = P.M, P.L
+
+
+class Resultados:
+    def __init__(self, salida):
+        self.salida = salida
+        self.items = []
+
+    def check(self, nombre, fn, esencial=True):
+        t0 = time.monotonic()
+        try:
+            r = fn()
+            ok, det = (r if isinstance(r, tuple) else (bool(r), ""))
+        except Exception:
+            ok, det = False, traceback.format_exc(limit=4)
+        self.items.append({"prueba": nombre, "ok": ok, "esencial": esencial, "detalle": str(det)[:2000],
+                           "seg": round(time.monotonic() - t0, 2)})
+        print(f"[{'ok' if ok else 'FALLA' if esencial else 'aviso'}] {nombre} {str(det)[:300]}", flush=True)
+        return ok
+
+    def cerrar(self):
+        (self.salida / "resultados.json").write_text(json.dumps(self.items, ensure_ascii=False, indent=1), encoding="utf-8")
+        malas = [x["prueba"] for x in self.items if x["esencial"] and not x["ok"]]
+        print("RESULTADO:", "todo bien" if not malas else "fallaron: " + ", ".join(malas), flush=True)
+        return 1 if malas else 0
+
+
+def correr(modo):
+    salida = Path(os.environ.get("YOTENGO_PRUEBA_SALIDA") or tempfile.mkdtemp(prefix="yotengo-prueba-"))
+    salida.mkdir(parents=True, exist_ok=True)
+    r = Resultados(salida)
+    if modo == "codigo":
+        prueba_codigo(r)
+    elif modo == "ventana":
+        prueba_ventana(r)
+    else:
+        print("modo desconocido:", modo)
+        return 2
+    return r.cerrar()
+
+
+# ---------------------------------------------------------------- sin ventana
+def _ff(args, timeout=120):
+    rc, out, err = M.ff_run(M.FFMPEG, args, None, timeout)
+    return rc, out + err
+
+
+def sine(dest, seg=3):
+    rc, out = _ff(["-nostdin", "-y", "-f", "lavfi", "-i", f"sine=frequency=440:duration={seg}", "-c:a", "pcm_s16le", str(dest)])
+    if rc != 0:
+        raise RuntimeError(out[-800:])
+    return dest
+
+
+def prueba_codigo(r):
+    tmp = Path(tempfile.mkdtemp(prefix="yotengo-"))
+
+    def win32_apagado():
+        try:
+            M.user32.GetForegroundWindow()
+        except OSError as e:
+            return True, str(e)
+        return False, "las funciones de Windows siguen respondiendo"
+    r.check("lo de Windows queda apagado", win32_apagado)
+    r.check("rutas", lambda: (True, json.dumps({k: str(getattr(M, k)) for k in
+                                                ("BIN", "YTDLP", "FFMPEG", "DENO", "CFG_FILE", "UI", "LICENSE_FILE")})))
+    r.check("ui y licencia", lambda: (M.UI / "window.html").is_file() and M.LICENSE_FILE.is_file())
+    P.preparar_bin()
+
+    def ytdlp():
+        v = M.ytdlp_version()
+        return bool(re.fullmatch(r"\d{4}\.\d{2}\.\d{2}(\.\d+)?", v)), v
+    r.check("yt-dlp arranca", ytdlp)
+
+    def ffmpeg():
+        rc, out = _ff(["-version"])
+        conf = next((ln for ln in out.splitlines() if ln.startswith("configuration:")), "")
+        return rc == 0 and "--enable-gpl" not in conf and "--enable-nonfree" not in conf, out.splitlines()[0] + " | " + conf
+    r.check("ffmpeg arranca y es LGPL", ffmpeg)
+    r.check("ffmpeg tiene mp3 (lame)", lambda: "libmp3lame" in _ff(["-encoders"])[1])
+    r.check("ffmpeg tiene https", lambda: re.search(r"^\s*https\s*$", _ff(["-protocols"])[1], re.M) is not None)
+    r.check("ffprobe arranca", lambda: M.ff_run(M.FFPROBE, ["-version"], None, 30)[0] == 0)
+
+    def deno():
+        p = subprocess.run([str(M.DENO), "--version"], capture_output=True, timeout=60, env=P.child_env())
+        return p.returncode == 0, p.stdout.decode("utf-8", "replace").splitlines()[:1]
+    r.check("deno arranca", deno)
+
+    def convertir():
+        wav = sine(tmp / "sine.wav")
+        dest = tmp / "Prueba ñandú.mp3"
+        owner = types.SimpleNamespace(proc=None)
+        if not M.convert(wav, dest, "mp3", True, owner):
+            return False, "convert devolvió False"
+        M.tag_file(dest, {"title": "Canción ñandú", "artist": "Ni_cO"}, None, owner)
+        info = M.probe(dest)
+        return abs(info.get("dur", 0) - 3) < 0.3 and info.get("title") == "Canción ñandú", info
+    r.check("convertir a mp3 normalizado y etiquetar", convertir)
+
+    def carpetas():
+        h = Path.home()
+        casos = {"nice": M.nice(h / "Music" / "YO-Tengo"), "raiz": M.base_ok("/"), "biblioteca": M.base_ok(h / "Library" / "x"),
+                 "sistema": M.base_ok("/System/x"), "volumen": M.base_ok("/Volumes/Disco"), "musica": M.base_ok(h / "Music" / "YO-Tengo"),
+                 "descargas": M.nice(h / "Downloads" / "a")}
+        ok = (casos["nice"] == "Música/YO-Tengo" and casos["descargas"] == "Descargas/a" and casos["musica"]
+              and not any(casos[k] for k in ("raiz", "biblioteca", "sistema", "volumen")))
+        return ok, casos
+    r.check("carpetas", carpetas)
+
+    def portapapeles():
+        txt = "hola ñandú · créditos"
+        return P.clip_set(txt) and M.clip_text() == txt
+    r.check("portapapeles", portapapeles)
+
+    def portapapeles_privado():
+        from AppKit import NSPasteboard, NSPasteboardTypeString
+        pb = NSPasteboard.generalPasteboard()
+        pb.declareTypes_owner_([NSPasteboardTypeString, "org.nspasteboard.ConcealedType"], None)
+        pb.setString_forType_("clave secreta", NSPasteboardTypeString)
+        return M.clip_text() == ""
+    r.check("portapapeles respeta lo privado", portapapeles_privado)
+
+    def llavero():
+        k = "a1B2" * 8
+        try:
+            ok = M.key_seal(k) == "llavero" and M.key_open("llavero") == k
+        finally:
+            P.key_forget()
+        return ok and M.key_open("llavero") is None
+    r.check("llavero (clave de freesound)", llavero, esencial=False)
+
+    def papelera():
+        f = Path.home() / f"yotengo-prueba-{os.getpid()}.txt"
+        f.write_text("x")
+        return M.recycle(f)
+    r.check("papelera", papelera)
+
+    def cancelar():
+        d = M.Downloader()
+        d.proc = subprocess.Popen(["/bin/sh", "-c", "sleep 30 & wait"], start_new_session=True)
+        d.kill()
+        return d.proc.wait(5) != 0
+    r.check("cancelar corta el proceso y sus hijos", cancelar)
+
+    def biblioteca():
+        base = tmp / "YO-Tengo"
+        f = base / L.MUSIC / "Artista" / "Tema ñandú.mp3"
+        f.parent.mkdir(parents=True)
+        f.write_bytes(b"ID3" + bytes(range(256)) * 40)
+        lib = types.SimpleNamespace(base=base, extra=[], roots=lambda: [base])
+        P.servidor.iniciar(lib)
+        url = P.host_of(lib, f)
+        req = urllib.request.Request(url, headers={"Range": "bytes=0-3"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            parte = (resp.status, resp.read(), resp.headers.get("Content-Type"))
+        (base / "secreto.txt").write_text("no")
+        puerto = urllib.parse.urlsplit(url).port
+        malas = []
+        for u in (url.replace("/0/", "/0/../../"), f"http://127.0.0.1:{puerto}/otro/0/Artista/a.mp3",
+                  P.servidor.base + "0/secreto.txt", P.servidor.base + "5/a.mp3"):
+            try:
+                urllib.request.urlopen(u, timeout=10)
+                malas.append(u)
+            except urllib.error.HTTPError:
+                pass
+        return parte[0] == 206 and parte[1] == b"ID3\x00" and not malas, {"url": url, "parte": str(parte), "abiertas": malas}
+    r.check("biblioteca: servidor local con rangos y sin salir de la carpeta", biblioteca)
+
+    def api():
+        cfg = M.CFG_FILE
+        M.CFG_FILE = tmp / "cfg" / "config.json"
+        try:
+            a = M.Api()
+            s = a.state()
+            json.dumps(s)
+            return s["need_base"] and s["base_suggest"] == "Música/YO-Tengo" and not s["glass"] and s["legacy"] == [], s
+        finally:
+            M.CFG_FILE = cfg
+    r.check("api de la ventana", api)
+    r.check("internet archive responde", lambda: M.ia_search("jazz").get("ok"), esencial=False)
+
+
+# ---------------------------------------------------------------- con ventana
+def foto(win, ruta):
+    """Foto de lo que muestra la página (no hace falta permiso de grabar la pantalla)."""
+    import AppKit
+    from PyObjCTools import AppHelper
+    from webview.platforms.cocoa import BrowserView
+    listo, res = threading.Event(), {}
+
+    def go():
+        wv = BrowserView.instances[win.uid].webview
+
+        def fin(img, err):
+            try:
+                if img is not None:
+                    rep = AppKit.NSBitmapImageRep.imageRepWithData_(img.TIFFRepresentation())
+                    png = rep.representationUsingType_properties_(AppKit.NSBitmapImageFileTypePNG, {})
+                    res["ok"] = bool(png.writeToFile_atomically_(str(ruta), True))
+                else:
+                    res["err"] = str(err)
+            finally:
+                listo.set()
+        wv.takeSnapshotWithConfiguration_completionHandler_(None, fin)
+    AppHelper.callAfter(go)
+    listo.wait(15)
+    return res.get("ok", False), res
+
+
+def clic(win, x, y):
+    """Un clic de mouse de verdad (pasa por macOS, no por la página) en x, y de la página."""
+    import AppKit
+    from PyObjCTools import AppHelper
+    listo = threading.Event()
+
+    def go():
+        nw = win.native
+        try:
+            AppKit.NSApp.activateIgnoringOtherApps_(True)
+            nw.makeKeyAndOrderFront_(None)
+            p = AppKit.NSMakePoint(x, nw.frame().size.height - y)
+            for t in (getattr(AppKit, "NSEventTypeLeftMouseDown", 1), getattr(AppKit, "NSEventTypeLeftMouseUp", 2)):
+                ev = AppKit.NSEvent.mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure_(
+                    t, p, 0, AppKit.NSProcessInfo.processInfo().systemUptime(), nw.windowNumber(), None, 0, 1, 1.0)
+                nw.sendEvent_(ev)
+        finally:
+            listo.set()
+    AppHelper.callAfter(go)
+    listo.wait(10)
+
+
+def prueba_ventana(r):
+    P.preparar_bin()
+    base = Path.home() / "Music" / "YO-Tengo-prueba"
+    tema = base / L.MUSIC / "Ni_cO" / "Prueba" / "Tema ñandú.mp3"
+    tema.parent.mkdir(parents=True, exist_ok=True)
+    for sub in (L.SOUNDS, L.LINK):
+        (base / sub).mkdir(parents=True, exist_ok=True)
+    wav = sine(Path(tempfile.mkdtemp()) / "s.wav", 20)
+    M.convert(wav, tema, "mp3", False, types.SimpleNamespace(proc=None))
+    M.CFG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    M.CFG_FILE.write_text(json.dumps({"terms": M.TERMS, "base": str(base), "ia_note": True, "tour": "done",
+                                      "seen_ver": M.VERSION, "tip_seen": True}), encoding="utf-8")
+    salida = r.salida
+    threading.Timer(150, lambda: os._exit(3)).start()       # si algo se cuelga, la prueba no queda abierta
+
+    def despues(api):
+        try:
+            t0 = time.monotonic()
+            while not api._page and time.monotonic() - t0 < 40:
+                time.sleep(0.2)
+            r.check("la ventana carga", lambda: api._page)
+            time.sleep(3)
+            js = api._main.evaluate_js
+            r.check("foto: inicio", lambda: foto(api._main, salida / "1-inicio.png"))
+            subprocess.run(["/usr/sbin/screencapture", "-x", str(salida / "pantalla.png")], timeout=20)
+
+            def escondido():
+                d = js("(()=>{const s=id=>getComputedStyle(document.getElementById(id)).display;"
+                       "return {mac:document.documentElement.classList.contains('mac'),toBub:s('toBub'),"
+                       "grips:[...document.querySelectorAll('.grip')].every(g=>getComputedStyle(g).display==='none'),"
+                       "burbuja:getComputedStyle(document.getElementById('bTop').closest('.opt')).display,"
+                       "actualizar:getComputedStyle(document.getElementById('updChk').closest('.opt')).display,"
+                       "recorrido:TOUR.length,solid:document.body.classList.contains('solid')}})()")
+                ok = d["mac"] and d["toBub"] == "none" and d["grips"] and d["burbuja"] == "none" and d["actualizar"] == "none" \
+                    and d["recorrido"] == 5 and d["solid"]
+                return ok, d
+            r.check("se esconde lo que en Mac no está", escondido)
+
+            def boton_arriba():
+                x, y = js("(()=>{const r=document.getElementById('opt').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()")
+                clic(api._main, x, y)
+                time.sleep(1.2)
+                return js("!document.getElementById('optPanel').hidden") is True, {"x": x, "y": y}
+            r.check("un clic de mouse en el botón de opciones (arriba de todo) lo abre", boton_arriba)
+            r.check("foto: opciones", lambda: foto(api._main, salida / "2-opciones.png"))
+            js("showOpts(false)")
+
+            def escuchar():
+                x = api._lib.listing("music")
+                url = next((y.get("url") or y.get("src") for y in x if "ñandú" in json.dumps(y, ensure_ascii=False)), None) \
+                    or api._lib.host_of(tema)
+                js("(()=>{window.__ok=null;const a=window.__a=new Audio(%s);a.oncanplaythrough=()=>{window.__ok='si:'+a.duration};"
+                   "a.onerror=()=>{window.__ok='error '+(a.error&&a.error.code)};a.load();})()" % json.dumps(url))
+                t = time.monotonic()
+                while time.monotonic() - t < 15:
+                    v = js("window.__ok")
+                    if v:
+                        return v.startswith("si"), {"url": url, "resultado": v, "lista": len(x)}
+                    time.sleep(0.3)
+                return False, {"url": url, "resultado": "no cargó en 15 s"}
+            r.check("se escucha un archivo de la biblioteca", escuchar)
+            js("document.getElementById('libBtn').click()")
+            time.sleep(2)
+            r.check("foto: biblioteca", lambda: foto(api._main, salida / "3-biblioteca.png"))
+
+            def no_navega():
+                js("location.href='https://example.com/'")
+                time.sleep(2.5)
+                u = api._main.get_current_url() or ""
+                return u.startswith("http://127.0.0.1:") and "window.html" in u, u
+            r.check("la página no puede irse a otro sitio", no_navega)
+
+            def puente():
+                from webview.platforms import cocoa
+                antes = dict(api._upd)
+                cocoa.js_bridge_call(api._main, "upd_get", None, "prueba")
+                cocoa.js_bridge_call(api._main, "_quit", None, "prueba")
+                return api._upd == antes and not api._quitting
+            r.check("la página solo llama lo permitido", puente)
+        except Exception:
+            r.check("prueba de ventana", lambda: (False, traceback.format_exc()))
+        finally:
+            api.close()
+
+    P.arrancar(despues)
+    r.check("la app se cierra", lambda: True)

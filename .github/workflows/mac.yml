@@ -1,0 +1,113 @@
+# SPDX-FileCopyrightText: 2026 Ni_cO
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Arma y prueba YO-Tengo para Mac (chip Apple) en una Mac de GitHub, cada vez que se sube algo a la rama "mac".
+# Lo que sale (en la página de la corrida, abajo, "Artifacts"):
+#   YO-Tengo-mac: el disco para instalar (.dmg) y el código fuente de ffmpeg (lo pide su licencia, LGPL)
+#   pruebas:      fotos de la ventana y resultados de cada prueba
+name: Mac
+
+on:
+  push:
+    branches: [mac]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Armar y probar YO-Tengo para Mac
+    runs-on: macos-15
+    timeout-minutes: 80
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+    steps:
+      - name: Bajar el código
+        uses: actions/checkout@v7
+
+      - name: Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Instalar lo que necesita la app
+        run: |
+          pip install -r mac/requirements-mac.txt pillow
+          pip freeze
+
+      - name: Recuperar ffmpeg de una corrida anterior
+        id: ffmpeg
+        uses: actions/cache@v6
+        with:
+          path: build/ffmpeg
+          key: ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ env.MACOSX_DEPLOYMENT_TARGET }}-${{ hashFiles('mac/ffmpeg.sh') }}
+
+      - name: Compilar ffmpeg (LGPL, con LAME)
+        if: steps.ffmpeg.outputs.cache-hit != 'true'
+        run: bash mac/ffmpeg.sh build/ffmpeg
+
+      - name: Bajar yt-dlp y deno (comprobando firma y huellas)
+        run: |
+          python mac/binarios.py bin
+          mkdir -p bin/ffmpeg
+          cp build/ffmpeg/ffmpeg build/ffmpeg/ffprobe bin/ffmpeg/
+          for f in bin/yt-dlp/yt-dlp_macos bin/deno bin/ffmpeg/ffmpeg bin/ffmpeg/ffprobe; do
+            echo "== $f"; file "$f"
+            codesign --verify "$f" && echo "firma: ok"
+            otool -l "$f" | grep -A4 LC_BUILD_VERSION | grep minos || true
+          done
+
+      - name: Prueba del código, sin armar la app
+        working-directory: app
+        run: YOTENGO_PRUEBA=codigo YOTENGO_PRUEBA_SALIDA="$GITHUB_WORKSPACE/out/pruebas/codigo" python main_mac.py
+
+      - name: Ícono y licencias
+        run: |
+          python mac/icono.py build/yotengo.icns
+          python mac/licencias.py build/licencias-mac build/ffmpeg/fuentes
+
+      - name: Armar YO-Tengo.app
+        run: |
+          tar -cf build/bin.tar -C bin .
+          pyinstaller --noconfirm --distpath dist --workpath build/pyinstaller mac/YoTengo-mac.spec
+          codesign --force --deep --sign - dist/YO-Tengo.app
+          codesign --verify --deep --strict --verbose=2 dist/YO-Tengo.app
+          du -sh dist/YO-Tengo.app
+
+      - name: Prueba de la app armada, sin ventana
+        run: YOTENGO_PRUEBA=codigo YOTENGO_PRUEBA_SALIDA="$GITHUB_WORKSPACE/out/pruebas/app" dist/YO-Tengo.app/Contents/MacOS/YoTengo
+
+      - name: Prueba de la app armada, con ventana
+        run: YOTENGO_PRUEBA=ventana YOTENGO_PRUEBA_SALIDA="$GITHUB_WORKSPACE/out/pruebas/ventana" dist/YO-Tengo.app/Contents/MacOS/YoTengo
+
+      - name: Disco para instalar (.dmg) y código fuente de ffmpeg
+        run: |
+          bash mac/dmg.sh dist/YO-Tengo.app out/YO-Tengo-mac.dmg
+          tar -cf out/fuentes-ffmpeg-mac.tar -C build/ffmpeg fuentes
+          # el .dmg como lo va a usar alguien: montarlo y revisar que la app adentro siga entera
+          hdiutil attach -nobrowse -readonly -mountpoint /tmp/yotengo out/YO-Tengo-mac.dmg
+          codesign --verify --deep --strict --verbose=2 /tmp/yotengo/YO-Tengo.app
+          ls -la /tmp/yotengo
+          hdiutil detach /tmp/yotengo
+
+      - name: Guardar el disco para instalar
+        uses: actions/upload-artifact@v7
+        with:
+          name: YO-Tengo-mac
+          path: |
+            out/YO-Tengo-mac.dmg
+            out/fuentes-ffmpeg-mac.tar
+          if-no-files-found: error
+
+      - name: Guardar fotos y resultados de las pruebas
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pruebas
+          path: out/pruebas
