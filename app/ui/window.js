@@ -402,7 +402,9 @@ function tMenu(anchor,items){
   items.forEach(([ic,label])=>{const b=el("div","mi");b.innerHTML=IC[ic];b.append(el("span",null,label));m.append(b);});
   $("tour").insertBefore(m,$("tHand"));
   const r=tRect(anchor),H=$("tour").clientHeight,W=$("tour").clientWidth,mh=m.offsetHeight,mw=m.offsetWidth;
-  m.style.left=Math.max(8,Math.min(r.r-mw,W-mw-8))+"px";m.style.top=(r.b+4+mh>H-8?r.t-4-mh:r.b+4)+"px";
+  /* abre hacia abajo, salvo que no entre o que tape el cartelito (con "siguiente"); entonces, hacia arriba */
+  const B=tRect($("tBox")),dn=r.b+4,hitsBox=dn<B.b&&dn+mh>B.t;
+  m.style.left=Math.max(8,Math.min(r.r-mw,W-mw-8))+"px";m.style.top=Math.max(8,(dn+mh>H-8||hitsBox)?r.t-4-mh:dn)+"px";
   return m;
 }
 /* paso 3: sonidos. busca "whoosh", lo escucha (suena de verdad, generado acá) y lo baja */
