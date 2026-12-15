@@ -1385,7 +1385,7 @@ class Api:
         self._ia = {}            # publicaciones de Internet Archive ya consultadas: id -> temas
         self._fs = {}            # sonidos de Freesound ya vistos: id -> datos (para bajar y guardar sin volver a preguntar)
         self._shome = {}         # portada de sonidos (se guarda una hora)
-        self._from_bub = False   # la ventana se abrió desde la burbuja: al usar otra ventana, vuelve a ser burbuja
+        self._from_bub = False   # la ventana se abrió desde la burbuja (se ubica pegada a ella)
         self._music = None       # lo que está sonando, para mostrarlo en la burbuja
         self._ring = None        # avance de la descarga, para el anillo de la burbuja
         self._core = None        # WebView2 de la ventana (para escuchar los archivos de la biblioteca)
@@ -1863,26 +1863,20 @@ class Api:
                 self._main.native.Invalidate()
             on_ui(self._main, black)
         try:
-            self._main.native.Deactivate += lambda s, e: threading.Thread(target=self._on_deactivate, daemon=True).start()
+            self._main.events.minimized += lambda: threading.Thread(target=self._on_minimized, daemon=True).start()
         except Exception as e:
-            log("sin aviso de foco:", e)
+            log("sin aviso de minimizar:", e)
         self._apply_pin()
         self._js(self._main, "init", self.state())
         threading.Thread(target=self._upd_boot, daemon=True).start()
 
-    def _on_deactivate(self):
-        """Si la ventana se abrió desde la burbuja y pasás a otra ventana, vuelve a ser burbuja."""
-        time.sleep(0.3)
-        if self._mode != "window" or not self._from_bub or self._quitting or not self._cfg.get("bub_return", False):
-            return
-        fg = user32.GetForegroundWindow()
-        if not fg:
-            return
-        pid = wintypes.DWORD()
-        user32.GetWindowThreadProcessId(fg, ctypes.byref(pid))
-        if pid.value == os.getpid():          # un diálogo de la app (elegir carpeta) no cuenta
-            return
-        self.to_bubble()
+    def _on_minimized(self):
+        """Minimizar (desde la barra de tareas, por ejemplo) siempre la vuelve burbuja, como el botón y Esc.
+        2.1: ya no vuelve sola a la burbuja al usar otra ventana (la opción "volver a la burbuja" no está más)."""
+        time.sleep(0.15)
+        log("minimizada; modo", self._mode)
+        if self._mode == "window" and not self._quitting:
+            self.to_bubble()
 
     def state(self):
         return {"version": VERSION, "author": AUTHOR, "folder": nice(self._folder()), "glass": self._glass,
@@ -2881,7 +2875,7 @@ class Api:
             x, y = wa.right - size + round(B_EDGE * s), wa.bottom - size + round(B_EDGE * s)
         self._place(x, y)
         user32.ShowWindow(hw, 4)  # SW_SHOWNOACTIVATE
-        z = HWND_TOPMOST if self._cfg.get("bub_top") else HWND_BOTTOM
+        z = HWND_TOPMOST if self._cfg.get("pin") else HWND_BOTTOM      # 2.1: el pin fija también la burbuja
         user32.SetWindowPos(hw, z, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)
 
     @staticmethod
@@ -3043,7 +3037,7 @@ class Api:
             fg = user32.GetForegroundWindow()
             on_desktop = bool(fg) and class_name(fg) in ("WorkerW", "Progman")
             flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE
-            if self._cfg.get("bub_top"):        # opción: siempre encima de las ventanas
+            if self._cfg.get("pin"):            # pin: la burbuja también queda encima de las ventanas
                 user32.SetWindowPos(hw, HWND_TOPMOST, 0, 0, 0, 0, flags)
                 topmost = True
             elif on_desktop:

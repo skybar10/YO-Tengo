@@ -22,15 +22,16 @@ La primera vez
 
 Recorrido (1 minuto)
   Cinco pasos sobre la ventana, sin textos largos: un cursor toca y un
-  globito dice qué hace. Las pestañas; un tema (escuchar, favoritos,
-  descargar y ⋯); sonidos (busca un whoosh, lo escucha y lo baja); tu
-  biblioteca (lo agarra de los puntitos y lo suelta en tu editor); y link.
+  globito dice qué hace. Las pestañas; un tema (escuchar, guardar,
+  descargar y ⋯); sonidos (toca la pestaña, busca un whoosh, lo escucha,
+  lo guarda y lo baja); tu biblioteca (toca el estante, agarra un tema y
+  lo suelta en tu editor); y link (toca la pestaña, pega un link y baja).
   Cada paso se repite hasta que tocás "siguiente", que se ilumina después
   de la primera vuelta. Todo es una simulación con ejemplos: no busca, no
   baja nada ni crea archivos (el whoosh se genera en la app).
   "siguiente" o la flecha → avanza, ‹ o ← vuelve, "saltar" o Esc lo cierra.
   Si cerrás la app a mitad, se vuelve a ofrecer una vez más.
-  Para verlo de nuevo: opciones › ver el recorrido de nuevo.
+  Para verlo de nuevo: opciones › recorrido › ver.
 
 Tu carpeta YO-Tengo (la primera vez)
   Al abrir la app por primera vez te pregunta dónde guardar tus archivos.
@@ -52,7 +53,8 @@ Arriba de la ventana
   Las pestañas son tres íconos: música (la nota), sonidos (la onda) y link
   (el eslabón). Al pasar el mouse aparece el nombre.
   El pin (al lado del engranaje) deja la ventana encima de las demás
-  mientras editás; tocalo otra vez para soltarla. La app se acuerda.
+  mientras editás, y también la burbuja; tocalo otra vez para soltarla.
+  La app se acuerda.
 
 Tu biblioteca (el botón del estante, a la derecha de las pestañas)
   Todo lo que tenés, en un solo lugar: lo que bajaste y lo que sumaste.
@@ -203,16 +205,15 @@ Formato (aparece al tocar ↓ o "descargar"; recuerda lo último que elegiste)
 
 Burbuja
   El círculo de arriba de la ventana la convierte en una burbuja que vive en
-  el escritorio (debajo o encima de tus ventanas, según elijas en opciones).
+  el escritorio, debajo de tus ventanas (con el pin puesto, encima).
   - Si está sonando música, los arcos se ponen rojos. Pasá el mouse: ves el
     tema y lo manejás (⊕, anterior, pausa, siguiente).
   - Copiá un link de un video: la burbuja se enciende en rojo. Pasá el mouse
     y ↓ baja el audio completo. También podés tocar "pegar" o soltarle un
     link encima.
   - Un clic en la burbuja abre la ventana, pegada a la burbuja. La ventana
-    vuelve a ser burbuja solo cuando vos querés (el círculo de arriba o
-    Esc). Si preferís que vuelva sola al usar otra ventana, prendé
-    "volver a la burbuja" en opciones.
+    vuelve a ser burbuja cuando la minimizás: el círculo de arriba, Esc o
+    minimizarla desde la barra de tareas.
   - Para moverla, mantenela apretada y deslizala: al soltarla se pega al
     borde más cercano de la pantalla, a 20 px de la orilla. Recuerda dónde
     la dejaste.
@@ -227,11 +228,10 @@ Ventana
   podés pasar de uno a otro.
 
 Opciones (el engranaje, arriba en la ventana)
-  Se despliega arriba de la app. Cada parte se abre tocando su título (y
-  se cierra la que estaba abierta); al lado del título ves cómo está:
-  apariencia (tema claro u oscuro), carpeta YO-Tengo (y tus carpetas
-  vinculadas), freesound, burbuja (encima o debajo de las ventanas,
-  "volver a la burbuja", apagado de fábrica), recorrido y actualizaciones.
+  Se despliega arriba de la app. Apariencia (oscuro o claro) y recorrido
+  (ver) se tocan directo en su fila. Carpeta YO-Tengo (y tus carpetas
+  vinculadas), freesound y actualizaciones se abren tocando su título (y
+  se cierra la que estaba abierta); al lado del título ves cómo está.
   Se cierra tocando afuera o con Esc.
   La primera vez que abrís una versión nueva aparecen sus novedades.
 

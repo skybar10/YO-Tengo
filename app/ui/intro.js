@@ -26,7 +26,7 @@ function logoParts(host){
 }
 /* larga (qué es YO-Tengo): cae desde arriba de la pantalla y rebota dos veces; corta (licencia): un salto chico */
 const LOGO_FULL={T1:560,rest:[.26,.07],hS:1500,hD:950,w1:2450,w2:2560,pulses:[2950,3210],end:3450};
-const LOGO_SHORT={T1:300,rest:[.18],hS:380,hD:650,w1:980,w2:1060,pulses:[1350],end:1560};
+const LOGO_SHORT={T1:450,rest:[.18],hS:570,hD:975,w1:1470,w2:1590,pulses:[2025],end:2340};
 /* corre el logo en host; drop: cuánto cae el punto, en unidades del dibujo (32 = todo el alto) */
 function logoRun(host,cfg,drop,onEnd){
   const P=logoParts(host);
@@ -75,11 +75,11 @@ const LIC_ITEMS=[
   ["cc","licencias libres","música y sonidos creative commons o de dominio público"],
   ["check","hacete cargo","respetá la licencia de cada obra"],
   ["own","tu propio material","lo que ya tengas"],
-  ["home","local","todo queda en tu compu, sin cuentas ni tus datos"],
+  ["home","local","todo queda en tu compu"],
   ["nolink","independiente","sin relación con ninguna empresa"]
 ];
-/* tiempos (ms): cada ítem arranca 1550 después del anterior */
-const LI={gap:1550,fall:420,slow:1400,drop:460,land:200,capIn:520,capOut:1720};
+/* tiempos (ms): cada ítem arranca 2050 después del anterior; título y frase se ven ~1.7 s */
+const LI={gap:2050,fall:420,slow:1900,drop:460,land:200,capIn:520,capOut:2220};
 let lic=null;   // la animación en curso (o null)
 let licText=null;
 function licItems(){
@@ -94,7 +94,7 @@ function licStart(){
   licStop();
   const st=$("lcStage"),items=licItems(),n=items.length;
   $("lcPile").replaceChildren();$("lcText").hidden=true;$("lcSlot").classList.remove("on");$("lcSlot").replaceChildren();
-  $("lcLogo").hidden=true;$("lcSkip").hidden=false;st.classList.remove("end");
+  $("lcLogo").hidden=true;$("lcSkip").hidden=false;st.classList.remove("end");$("lcWord").style.cssText="opacity:0";
   items.forEach(e=>st.append(e));
   const s={items,raf:0,start:0,logo:null,timers:[],done:false};lic=s;
   licLoad();
@@ -135,7 +135,8 @@ function licStart(){
   }
   s.frame=frame;s.raf=requestAnimationFrame(tick);
 }
-/* el logo corto en el centro del escenario; después sube al lado del título y aparece la licencia */
+/* el logo corto en el centro del escenario; abajo aparece "YO-Tengo" un momento; después sube solo el logo
+   al lado del título y aparece la licencia */
 function licLogo(){
   const s=lic;if(!s||s.done)return;
   const scr=$("terms").getBoundingClientRect(),st=$("lcStage").getBoundingClientRect(),lg=$("lcLogo"),Z=64;
@@ -143,19 +144,26 @@ function licLogo(){
   Object.assign(lg.style,{left:x0+"px",top:y0+"px",width:Z+"px",height:Z+"px"});lg.hidden=false;
   s.logo=logoRun(lg,LOGO_SHORT,7,()=>{
     if(s.done)return;
-    const sl=$("lcSlot");sl.classList.add("on");
-    /* el lugar del título se abre en .3s: se mide al final, cuando ya tiene su ancho */
+    const w=$("lcWord");w.textContent="YO-Tengo";
+    Object.assign(w.style,{top:(y0-(st.top-scr.top)+Z+6)+"px",fontSize:"19px",transition:"opacity .3s"});
+    w.style.opacity="1";
     s.timers.push(setTimeout(()=>{
       if(s.done)return;
-      const r=sl.getBoundingClientRect(),x1=r.left-scr.left,y1=r.top-scr.top,z1=r.height||22,t0=performance.now();
-      (function mv(now){
+      w.style.opacity="0";
+      const sl=$("lcSlot");sl.classList.add("on");
+      /* el lugar del título se abre en .3s: se mide al final, cuando ya tiene su ancho */
+      s.timers.push(setTimeout(()=>{
         if(s.done)return;
-        const p=eio(c01((now-t0)/550));
-        Object.assign(lg.style,{left:(x0+(x1-x0)*p)+"px",top:(y0+(y1-y0)*p)+"px",width:(Z+(z1-Z)*p)+"px",height:(Z+(z1-Z)*p)+"px"});
-        if(p<1){s.raf=requestAnimationFrame(mv);return;}
-        licFinal();
-      })(t0);
-    },320));
+        const r=sl.getBoundingClientRect(),x1=r.left-scr.left,y1=r.top-scr.top,z1=r.height||22,t0=performance.now();
+        (function mv(now){
+          if(s.done)return;
+          const p=eio(c01((now-t0)/550));
+          Object.assign(lg.style,{left:(x0+(x1-x0)*p)+"px",top:(y0+(y1-y0)*p)+"px",width:(Z+(z1-Z)*p)+"px",height:(Z+(z1-Z)*p)+"px"});
+          if(p<1){s.raf=requestAnimationFrame(mv);return;}
+          licFinal();
+        })(t0);
+      },320));
+    },1200));
   });
 }
 /* el final: fila de íconos, logo junto al título, licencia completa con scroll */
@@ -164,7 +172,7 @@ function licFinal(){
   s.done=true;cancelAnimationFrame(s.raf);s.timers.forEach(clearTimeout);if(s.logo)s.logo.stop();
   s.items.forEach(e=>{e.style.transform="";e.style.opacity="";});
   $("lcPile").replaceChildren(...s.items);
-  $("lcCap").style.opacity="0";$("lcWord").style.opacity="0";$("lcLogo").hidden=true;
+  $("lcCap").style.opacity="0";$("lcWord").style.cssText="opacity:0";$("lcLogo").hidden=true;
   const sl=$("lcSlot");sl.innerHTML=L3;sl.classList.add("on");
   $("lcText").hidden=false;$("lcSkip").hidden=true;$("lcStage").classList.add("end");
 }

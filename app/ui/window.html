@@ -393,6 +393,12 @@
   .acch em{flex:1;min-width:0;font-style:normal;font-size:10.5px;color:var(--mut);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .acch i{width:7px;height:7px;flex:none;border-right:1.5px solid var(--mut);border-bottom:1.5px solid var(--mut);transform:rotate(-45deg);transition:transform .18s;margin-right:2px}
   .acc.open .acch i{transform:rotate(45deg)}
+  /* filas sin desplegable (apariencia, recorrido): el control va en la misma fila */
+  .orow{display:flex;align-items:center;gap:10px;height:42px;padding:0 12px;flex:none;color:var(--ink)}
+  .orow+.acc,.acc+.orow{border-top:1px solid var(--fieldb)}
+  .orow b{font-size:12px;font-weight:600;flex:1}
+  .orow em{font-style:normal;font-size:10.5px;color:var(--mut);white-space:nowrap}
+  .orow .lnk{font-size:11.5px;color:var(--ink);text-decoration:underline;white-space:nowrap}
   .accb{display:grid;grid-template-rows:0fr;transition:grid-template-rows .2s ease}
   .acc.open .accb{grid-template-rows:1fr}
   .acci{min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:12px;padding:0 12px}
@@ -519,17 +525,20 @@
   .tour{position:absolute;inset:0;z-index:10;border-radius:inherit;overflow:hidden}
   /* el fondo se oscurece en los dos temas: el borde blanco marca lo que se explica */
   .tsp{position:absolute;border-radius:12px;box-shadow:0 0 0 1.5px #fff,0 0 0 2400px rgba(6,6,8,.66);pointer-events:none;transition:left .35s,top .35s,width .35s,height .35s}
-  .tbx{position:absolute;left:12px;right:12px;max-width:380px;margin:0 auto;background:var(--pop);border:1px solid var(--fieldb);border-radius:14px;padding:12px 12px 10px 14px;
-    box-shadow:0 14px 30px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:10px;transition:top .35s}
+  /* el cartelito es blanco con letra negra en los dos temas (como los globitos): se lee sobre el fondo oscurecido */
+  .tbx{position:absolute;left:12px;right:12px;max-width:380px;margin:0 auto;background:#fff;color:#111;border:0;border-radius:14px;padding:12px 12px 10px 14px;
+    box-shadow:0 14px 30px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:10px;transition:top .35s}
+  .tbx .dots i{background:rgba(0,0,0,.18)}.tbx .dots i.on{background:#111}
+  .tbx .lk2{color:#555}.tbx .lk2:hover{color:#111}
   .tbx p{margin:0;font-size:11.5px;line-height:1.6}
   .tft{display:flex;align-items:center;gap:6px}
   .tft .dots{justify-content:flex-start;margin:0}
   .tft .sp{flex:1}
   .tft .lk2{align-self:center;margin-right:4px}
-  .tnav{width:28px;height:28px;border:0;background:none;color:var(--ic);border-radius:8px;display:grid;place-items:center;padding:0;cursor:pointer}
-  .tnav svg{width:16px;height:16px}.tnav:hover:not(:disabled){background:var(--hover)}.tnav:disabled{opacity:.3;cursor:default}
-  .tnext{height:30px;padding:0 10px 0 12px;display:flex;align-items:center;border-radius:10px;border:0;background:var(--main);color:var(--mainInk);font-size:11px;font-weight:600;cursor:pointer}
-  .tnext:hover{background:var(--mainHi)}
+  .tnav{width:28px;height:28px;border:0;background:none;color:#333;border-radius:8px;display:grid;place-items:center;padding:0;cursor:pointer}
+  .tnav svg{width:16px;height:16px}.tnav:hover:not(:disabled){background:rgba(0,0,0,.07)}.tnav:disabled{opacity:.3;cursor:default}
+  .tnext{height:30px;padding:0 10px 0 12px;display:flex;align-items:center;border-radius:10px;border:0;background:#111;color:#fff;font-size:11px;font-weight:600;cursor:pointer}
+  .tnext:hover{background:#333}
   .tdemo{position:absolute;background:var(--solid);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:10px}
   .tdemo button{pointer-events:none}
   .tdemo .it{background:var(--field)}
@@ -589,7 +598,7 @@
 <div class="win" id="win">
   <div class="tb">
     <span class="lg pywebview-drag-region" data-logo></span><span class="nm pywebview-drag-region"></span>
-    <button class="w" id="pin" title="fijar encima de tus ventanas" aria-pressed="false" data-ic="pin"></button>
+    <button class="w" id="pin" title="fijar encima de tus ventanas (también la burbuja)" aria-pressed="false" data-ic="pin"></button>
     <button class="w" id="opt" title="opciones" aria-pressed="false" data-ic="gear"></button>
     <button class="w" id="toBub" title="achicar a burbuja (Esc)" data-ic="bub"></button>
     <button class="w x" id="wClose" title="cerrar" data-ic="x"></button>
@@ -661,9 +670,7 @@
   <div class="ft"><span id="ver">v1.5</span><button class="lnk hrt" id="supBtn" title="apoyar a quienes hacen posible YO-Tengo"><span class="ii" data-ic="heart"></span>apoyar</button><button class="lnk" id="lic">licencia</button><button class="lnk" id="upd" title="actualizar yt-dlp, el programa que baja de youtube y otros sitios">actualizar</button></div>
   <div class="optbg" id="optBg" hidden></div>
   <div class="optp" id="optPanel" hidden>
-    <div class="acc" data-k="look"><button class="acch" aria-expanded="false"><b>apariencia</b><em id="sumLook"></em><i></i></button><div class="accb"><div class="acci">
-      <div class="opt"><span>tema</span><span class="seg"><button id="thDark" aria-pressed="true">oscuro</button><button id="thLight" aria-pressed="false">claro</button></span></div>
-    </div></div></div>
+    <div class="orow"><b>apariencia</b><span class="seg"><button id="thDark" aria-pressed="true">oscuro</button><button id="thLight" aria-pressed="false">claro</button></span></div>
     <div class="acc" data-k="folder"><button class="acch" aria-expanded="false"><b>carpeta YO-Tengo</b><em id="sumFolder"></em><i></i></button><div class="accb"><div class="acci">
       <div class="opt"><span>donde se guarda todo<b id="folder" title="donde se guarda todo, ordenado solo">YO-Tengo</b><small>música por artista y disco, sonidos por tipo, y link</small></span><span class="acts"><button class="lnk" id="openFolder">abrir</button><button class="lnk" id="chFolder">cambiar</button></span></div>
       <div class="opt"><span>carpetas vinculadas<small>se ven en tu biblioteca donde están: la app no las cambia</small></span><button class="lnk" id="linkAdd">vincular</button></div>
@@ -676,13 +683,7 @@
         <div class="err" id="fsErr" hidden></div>
       </div>
     </div></div></div>
-    <div class="acc" data-k="bub"><button class="acch" aria-expanded="false"><b>burbuja</b><em id="sumBub"></em><i></i></button><div class="accb"><div class="acci">
-      <div class="opt"><span>posición<small>encima o debajo de tus ventanas</small></span><span class="seg"><button id="bTop" aria-pressed="false">encima</button><button id="bBottom" aria-pressed="true">debajo</button></span></div>
-      <div class="opt"><span>volver a la burbuja<small>si la abriste desde la burbuja y usás otra ventana</small></span><button class="sw" id="bRet" aria-pressed="true" title="volver a la burbuja"></button></div>
-    </div></div></div>
-    <div class="acc" data-k="tour"><button class="acch" aria-expanded="false"><b>recorrido</b><em>6 pasos</em><i></i></button><div class="accb"><div class="acci">
-      <div class="opt"><span>ver el recorrido de nuevo<small>6 pasos, un minuto</small></span><button class="lnk" id="tourAgain">ver</button></div>
-    </div></div></div>
+    <div class="orow"><b>recorrido</b><em>5 pasos, un minuto</em><button class="lnk" id="tourAgain">ver</button></div>
     <div class="acc" data-k="upd"><button class="acch" aria-expanded="false"><b>actualizaciones</b><em id="sumUpd"></em><i></i></button><div class="accb"><div class="acci">
       <div class="opt"><span>versión instalada<b id="updCur"></b><small id="updSt"></small></span><button class="lnk" id="updChk">buscar</button></div>
       <div class="opt"><span>avisarme<small>al abrir, una vez por día, se fija en github si hay una versión nueva</small></span><button class="sw" id="updAuto" aria-pressed="true" title="avisarme si hay una versión nueva"></button></div>
