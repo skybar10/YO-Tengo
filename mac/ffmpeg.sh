@@ -19,6 +19,7 @@ LAME_SHA=ddfe36cab873794038ae2c1210557ad34857a4b6bdc515785d1da9e175b1da1e
 : "${MACOSX_DEPLOYMENT_TARGET:=11.0}"
 export MACOSX_DEPLOYMENT_TARGET
 
+SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 OUT="$(mkdir -p "$1" && cd "$1" && pwd)"
 WORK="$(mktemp -d)"
 PREFIX="$WORK/prefix"
@@ -32,7 +33,7 @@ bajar() {  # url, archivo, sha256
 bajar "https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VER.tar.xz" "ffmpeg-$FFMPEG_VER.tar.xz" "$FFMPEG_SHA"
 bajar "https://downloads.sourceforge.net/project/lame/lame/$LAME_VER/lame-$LAME_VER.tar.gz" "lame-$LAME_VER.tar.gz" "$LAME_SHA"
 cp "ffmpeg-$FFMPEG_VER.tar.xz" "lame-$LAME_VER.tar.gz" "$OUT/fuentes/"
-cp "${BASH_SOURCE[0]}" "$OUT/fuentes/ffmpeg.sh"
+cp "$SCRIPT" "$OUT/fuentes/ffmpeg.sh"
 
 CFLAGS="-O2 -mmacosx-version-min=$MACOSX_DEPLOYMENT_TARGET"
 JOBS="$(sysctl -n hw.ncpu)"
