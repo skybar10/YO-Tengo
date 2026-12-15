@@ -15,24 +15,33 @@ La primera vez
   bienvenida con tu carpeta YO-Tengo y "qué es YO-Tengo", donde elegís
   ver el recorrido u omitirlo. Quien actualiza ve las novedades, con el
   recorrido para ver u omitir.
+  La licencia y "qué es YO-Tengo" son animadas: los puntos de la licencia
+  caen de a uno y después aparece el texto completo, con scroll; el logo
+  se arma solo. Tocá la animación (o "saltar") para ir directo al final.
+  Si Windows tiene "reducir animaciones", se ven quietas.
 
 Recorrido (1 minuto)
-  Seis pasos sobre la ventana: las pestañas; cómo escuchar, guardar y
-  bajar, con un tema de ejemplo; sonidos; link y la burbuja; tu
-  biblioteca; y cómo arrastrar lo que bajaste a tu editor. El ejemplo es
-  solo una animación: no baja nada ni crea archivos.
+  Cinco pasos sobre la ventana, sin textos largos: un cursor toca y un
+  globito dice qué hace. Las pestañas; un tema (escuchar, favoritos,
+  descargar y ⋯); sonidos (busca un whoosh, lo escucha y lo baja); tu
+  biblioteca (lo agarra de los puntitos y lo suelta en tu editor); y link.
+  Cada paso se repite hasta que tocás "siguiente", que se ilumina después
+  de la primera vuelta. Todo es una simulación con ejemplos: no busca, no
+  baja nada ni crea archivos (el whoosh se genera en la app).
   "siguiente" o la flecha → avanza, ‹ o ← vuelve, "saltar" o Esc lo cierra.
   Si cerrás la app a mitad, se vuelve a ofrecer una vez más.
   Para verlo de nuevo: opciones › ver el recorrido de nuevo.
 
 Tu carpeta YO-Tengo (la primera vez)
   Al abrir la app por primera vez te pregunta dónde guardar tus archivos.
-  Viene propuesta Música\YO-Tengo (con "cambiar" elegís otra). Ahí la app
+  Viene propuesta Música\YO-Tengo (con "cambiar carpeta" elegís otra). Ahí la app
   ordena todo sola a medida que bajás:
       Música\<artista>\<disco>\<tema>
       Sonidos\<tipo>\<sonido>          (whoosh, foley, voces, impactos…)
       Link\                             (lo que bajás de un link)
   Queda en tu compu: no se sube a ningún lado.
+  ¿Ya tenés tus carpetas de música o sonidos? Vinculalas desde la
+  biblioteca ("sumar" › "vincular una carpeta"): se ven donde están.
   Si venías de la 1.8, también te pregunta qué hacer con lo que ya bajaste:
   "dejarlo donde está" (se sigue viendo en tu biblioteca, sin tocarlo) u
   "ordenarlo acá" (lo muda a la carpeta YO-Tengo, ordenado).

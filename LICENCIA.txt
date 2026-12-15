@@ -53,13 +53,14 @@ YO-Tengo, creada por Ni_cO. Copyright (C) 2026 Ni_cO.
    estadísticas y no tiene un servidor propio: no manda datos tuyos a
    ningún lado.
    Solo guarda en tu computadora (%APPDATA%\YoTengo): tus carpetas y
-   preferencias, tus favoritos y sonidos guardados, el índice de tu
-   biblioteca, la portada de música en memoria, cuántas descargas van
-   (hasta mostrar una vez el aviso de apoyar) y que aceptaste esta
-   licencia.
+   preferencias, las carpetas que vincules, tus favoritos y sonidos
+   guardados, el índice de tu biblioteca, la portada de música en
+   memoria, cuántas descargas van (hasta mostrar una vez el aviso de
+   apoyar) y que aceptaste esta licencia.
    Se conecta solo a: Internet Archive (para buscar y bajar), freesound.org
-   (solo si ponés tu clave), el sitio del link que pegues y GitHub (cuando
-   tocás "actualizar"). Los botones de "apoyar" abren tu navegador.
+   (solo si ponés tu clave), el sitio del link que pegues y GitHub (una vez
+   por día, para ver si hay una versión nueva de YO-Tengo, y cuando tocás
+   "actualizar"). Los botones de "apoyar" abren tu navegador.
    Tu clave de Freesound se guarda cifrada con tu usuario de Windows, solo
    se envía a freesound.org y la app no la vuelve a mostrar.
    Tus archivos no salen de tu computadora: la biblioteca los lee y los

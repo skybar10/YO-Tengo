@@ -439,6 +439,11 @@
   .bpath{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--fieldb);background:var(--field);font-size:11px;flex:none}
   .bpath .ic{width:18px;height:18px;flex:none;color:var(--ic)}
   .bpath span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* 2.1: bienvenida. La pregunta grande y centrada; "cambiar carpeta" abajo de la ruta, como botón */
+  .terms p.bqbig{font-size:15px;font-weight:600;line-height:1.35;text-align:center;margin:4px 0 2px}
+  .bqpick{align-self:center;height:30px;flex:none;margin-top:-4px}
+  .bqrws{gap:12px}.bqtr{display:flex;flex-direction:column;gap:6px}
+  .bqold{display:flex;flex-direction:column;gap:6px}
   .terms .seg button{height:28px;flex:1;font-size:10.5px}
   .terms .seg{display:flex}
   /* freesound paso a paso */
@@ -480,9 +485,37 @@
     .pr .a{font-size:11.5px}
   }
   /* 2.0: qué es YO-Tengo y el recorrido */
-  .wlogo{width:46px;height:46px;color:var(--ink);margin-top:18px;flex:none}
-  .wlogo svg{width:100%;height:100%}
-  .terms p.wtx{font-size:13px;line-height:1.6}
+  /* 2.1 · licencia animada (intro.js). Los íconos caen dentro del escenario y quedan en una fila al pie */
+  .thd{display:flex;align-items:center;gap:0;flex:none;min-height:24px}
+  .thd h1{margin:0}.thd .sp{flex:1}
+  .thl{width:0;height:22px;flex:none;color:var(--ink);transition:width .3s,margin .3s}.thl.on{width:22px;margin-right:9px}.thl svg{width:100%;height:100%;display:block}
+  .lstage{position:relative;flex:1;min-height:150px;overflow:hidden;cursor:pointer}
+  .lstage.end{cursor:default}
+  .lico{position:absolute;left:0;top:0;width:24px;height:24px;color:var(--ic);will-change:transform}
+  .lico svg,.lpile .lico svg{width:100%;height:100%;display:block}
+  .lpile{position:absolute;left:-6px;right:-6px;bottom:0;height:24px;display:flex;justify-content:space-around}
+  .lpile .lico{position:static;transform:none!important}
+  .lcap{position:absolute;left:0;right:0;text-align:center;opacity:0;pointer-events:none}
+  .lcap b{display:block;font-size:13.5px;font-weight:700}
+  .lcap span{display:block;color:var(--mut);font-size:11px;line-height:1.5;margin-top:2px;padding:0 6px}
+  .lword{position:absolute;left:0;right:0;top:42%;text-align:center;font-size:24px;font-weight:700;opacity:0;pointer-events:none;letter-spacing:.2px}
+  .llogo{position:absolute;width:64px;height:64px;color:var(--ink);z-index:1;pointer-events:none}
+  .llogo svg{width:100%;height:100%;display:block;overflow:visible}
+  .ltxt{position:absolute;left:0;right:0;top:0;bottom:36px;overflow:auto;font-size:10.5px;line-height:1.55;color:var(--mut);padding-right:6px;
+    -webkit-mask-image:linear-gradient(#000 calc(100% - 18px),transparent);mask-image:linear-gradient(#000 calc(100% - 18px),transparent)}
+  .ltxt:not([hidden]){animation:screenIn .3s ease-out}
+  .ltxt::-webkit-scrollbar{width:5px}.ltxt::-webkit-scrollbar-thumb{background:var(--fieldb);border-radius:3px}
+  .ltxt div{min-height:8px;overflow-wrap:anywhere}.ltxt .h{color:var(--ink);font-weight:600;margin-top:4px}.ltxt .li{padding-left:10px;text-indent:-10px}
+  .ltxt div:last-child{padding-bottom:16px}
+  /* 2.1 · qué es YO-Tengo: el logo en el centro del espacio libre, los textos debajo */
+  .wstage{position:relative;flex:1;min-height:170px;cursor:pointer}
+  .wstage.end{cursor:default}
+  .wlogo{position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-58px 0 0 -38px;color:var(--ink)}
+  .wlogo svg{width:100%;height:100%;display:block;overflow:visible}
+  .wtxs{position:absolute;left:0;right:0;top:calc(50% + 30px);text-align:center;display:flex;flex-direction:column;gap:3px}
+  .wtxs>*{opacity:0;transform:translateY(5px);transition:opacity .4s,transform .4s}.wtxs>.on{opacity:1;transform:none}
+  .wtxs h1{font-size:19px;margin:0 0 2px}
+  .terms .wtxs p.wtx{font-size:13px;line-height:1.5}.terms .wtxs p.wtx2{font-size:11px;color:var(--mut);line-height:1.5}
   .tour{position:absolute;inset:0;z-index:10;border-radius:inherit;overflow:hidden}
   /* el fondo se oscurece en los dos temas: el borde blanco marca lo que se explica */
   .tsp{position:absolute;border-radius:12px;box-shadow:0 0 0 1.5px #fff,0 0 0 2400px rgba(6,6,8,.66);pointer-events:none;transition:left .35s,top .35s,width .35s,height .35s}
@@ -500,14 +533,29 @@
   .tdemo{position:absolute;background:var(--solid);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:10px}
   .tdemo button{pointer-events:none}
   .tdemo .it{background:var(--field)}
-  .tlbls{position:relative;height:14px;margin-top:-4px}
-  .tlbls span{position:absolute;top:0;transform:translateX(-50%);font-size:9.5px;color:var(--mut);white-space:nowrap}
-  .tlbls span.end{transform:translateX(-100%)}.tlbls span.start{transform:none}
-  .ted{border:1px dashed var(--fieldb);border-radius:12px;padding:7px 10px 9px;display:flex;flex-direction:column;gap:6px}
-  .ted>small{font-size:9.5px;color:var(--mut)}
-  .tlane{height:26px;border-radius:7px;background:var(--field);border:1px solid var(--fieldb);position:relative;overflow:hidden}
+  /* 2.1 · recorrido: la ventana de "tu editor" entra desde el borde derecho, como si estuviera al lado */
+  .ted{position:absolute;right:-1px;width:66%;z-index:1;background:var(--solid);border:1px solid var(--fieldb);border-right:0;border-radius:12px 0 0 12px;padding:8px 10px 10px;
+    display:flex;flex-direction:column;gap:6px;box-shadow:-10px 12px 30px rgba(0,0,0,.45);transform:translateX(104%);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+  .ted.show{transform:none}
+  .ted>small{font-size:9.5px;color:var(--mut);flex:none}
+  .tlane{flex:none;height:26px;border-radius:7px;background:var(--field);border:1px solid var(--fieldb);position:relative;overflow:hidden}
   .tlane::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px dashed var(--fieldb)}
-  .tclip{position:absolute;left:18%;top:3px;bottom:3px;width:46%;border-radius:5px;background:var(--sel);border:1px solid var(--focus);font-size:9.5px;padding:0 6px;display:flex;align-items:center;white-space:nowrap;overflow:hidden}
+  .tlane.v i{position:absolute;left:6%;top:3px;bottom:3px;width:70%;border-radius:5px;background:var(--btn2);border:1px solid var(--fieldb)}
+  .tclip{position:absolute;left:12%;top:3px;bottom:3px;width:56%;border-radius:5px;background:var(--sel);border:1px solid var(--focus);font-size:9.5px;padding:0 6px;display:flex;align-items:center;white-space:nowrap;overflow:hidden}
+  .tdemo .dg{opacity:0;transition:opacity .3s}.tdemo .dg.show{opacity:1}
+  .tdemo .tcard{min-height:56px}
+  .tdl{position:absolute;display:grid;place-items:center;border-radius:14px;font-size:12px;font-weight:600;letter-spacing:.04em;background:linear-gradient(var(--btn2),var(--btn2)),var(--solid);color:var(--mut);transition:background .2s,color .2s}
+  .tdl.on{background:var(--main);color:var(--mainInk)}
+  .tglobo{position:absolute;z-index:2;transform:translate(-50%,-100%);background:#fff;color:#111;font-size:11px;font-weight:600;padding:4px 10px;border-radius:10px;white-space:nowrap;pointer-events:none;
+    box-shadow:0 6px 16px rgba(0,0,0,.35);animation:globoIn .22s cubic-bezier(.3,1.6,.5,1);transition:opacity .3s}
+  .tglobo::after{content:"";position:absolute;left:50%;bottom:-4px;width:8px;height:8px;margin-left:-4px;background:#fff;transform:rotate(45deg);border-radius:1px}
+  .tglobo.dn{transform:translate(-50%,0)}.tglobo.dn::after{bottom:auto;top:-4px}
+  .tglobo.out{opacity:0}
+  @keyframes globoIn{from{opacity:0;scale:.6}to{opacity:1;scale:1}}
+  .tmenu{z-index:1;pointer-events:none}
+  #tTxt{font-size:13px;font-weight:600}
+  .tnext{opacity:.5;transition:opacity .3s,box-shadow .3s}
+  .tnext.lit{opacity:1;box-shadow:0 0 0 3px var(--redSoft)}
   .tghost{position:absolute;z-index:1;font-size:10px;padding:5px 9px;border-radius:8px;background:var(--pop);border:1px solid var(--focus);box-shadow:0 8px 18px rgba(0,0,0,.4);white-space:nowrap;pointer-events:none;
     transition:left .9s ease-in-out,top .9s ease-in-out}
   .thand{position:absolute;z-index:2;width:24px;height:24px;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5));transition:left .6s ease-in-out,top .6s ease-in-out,transform .15s}
@@ -527,6 +575,7 @@
   .tip:not([hidden]){animation:screenIn .22s ease-out}
   @media (prefers-reduced-motion:reduce){
     #paneFree,#paneSnd,#paneLink,#paneLib,.pop,.updb,.terms,.tip,.optp{animation:none!important}
+    .ltxt,.wtxs>*,.thl{animation:none!important;transition:none!important}
     .accb,.acch i,.in,.tabs button,.sb,.lnk,.mi,.acch{transition:none!important}
   }
 </style>
@@ -534,6 +583,7 @@
 <script src="window.js" defer></script>
 <script src="sounds.js" defer></script>
 <script src="library.js" defer></script>
+<script src="intro.js" defer></script>
 </head>
 <body>
 <div class="win" id="win">
@@ -643,30 +693,34 @@
   <div class="tip" id="tip" role="status" hidden><span class="ic red" data-ic="heart"></span><div><b>aportá para que esto siga creciendo</b><span id="tipN"></span>
     <div class="two"><button class="sb" id="tipGo">apoyar</button><button class="sb" id="tipNo">ahora no</button></div></div></div>
   <div class="terms" id="terms" hidden>
-    <h1>antes de empezar</h1>
-    <div class="rws">
-      <div class="rw"><span class="ic" data-ic="heart"></span><div><b>gratis y de código abierto</b><span>podés usarla y modificarla (GPL v3).</span></div></div>
-      <div class="rw"><span class="ic" data-ic="cc"></span><div><b>libre</b><span>música y sonidos creative commons o de dominio público, y tu propio material o el que tengas permiso de usar.</span></div></div>
-      <div class="rw"><span class="ic" data-ic="check"></span><div><b>vos respondés por lo que bajás</b><span>tener los derechos y respetar la licencia de cada obra.</span></div></div>
-      <div class="rw"><span class="ic" data-ic="home"></span><div><b>todo queda en tu compu</b><span>sin cuentas ni estadísticas. se entrega tal cual, sin garantía.</span></div></div>
-      <div class="rw"><span class="ic" data-ic="nolink"></span><div><b>independiente</b><span>sin relación con youtube, google, internet archive ni freesound.</span></div></div>
+    <div class="thd"><span class="thl" id="lcSlot"></span><h1>antes de empezar</h1><span class="sp"></span><button class="lk2" id="lcSkip">saltar</button></div>
+    <!-- 2.1: los ítems caen de a uno y se apilan; después música, sonidos, el logo y la licencia completa (intro.js) -->
+    <div class="lstage" id="lcStage">
+      <div class="ltxt" id="lcText" tabindex="0" aria-label="licencia" hidden></div>
+      <div class="lcap" id="lcCap" aria-hidden="true"><b></b><span></span></div>
+      <div class="lword" id="lcWord" aria-hidden="true"></div>
+      <div class="lpile" id="lcPile"></div>
     </div>
-    <div style="flex:1"></div>
-    <button class="lk2" id="termsLic">leer la licencia completa</button>
+    <span class="llogo" id="lcLogo" aria-hidden="true" hidden></span>
     <label class="chk"><input type="checkbox" id="termsOk"> leí y acepto</label>
     <button class="main" id="termsGo" disabled>empezar</button>
     <div class="dots" data-step="terms"></div>
   </div>
   <div class="terms" id="baseQ" hidden>
     <h1 id="bqT">¿dónde guardo tus archivos?</h1>
-    <p class="m" id="bqHi" hidden>YO-Tengo arma sus carpetas y ordena solo lo que bajás: música, sonidos y link. elegí dónde guardarlas.</p>
-    <div class="bpath"><span class="ic" data-ic="folder"></span><span id="bqPath"></span><button class="lnk" id="bqPick">cambiar</button></div>
-    <div class="tree"><b>Música</b> \ artista \ disco<br><b>Sonidos</b> \ tipo<br><b>Link</b></div>
-    <div class="rw"><span class="ic" data-ic="home" id="bqIc"></span><div><b id="bqNoteT">se ordena solo</b><span id="bqNote">queda en tu compu, no se sube a ningún lado.</span></div></div>
-    <div id="bqOld" hidden class="rws" style="gap:6px">
+    <p class="bqbig" id="bqHi" hidden>elegí la carpeta donde guardar todo</p>
+    <div class="bpath"><span class="ic" data-ic="folder"></span><span id="bqPath"></span></div>
+    <button class="sb bqpick" id="bqPick">cambiar carpeta</button>
+    <div class="rws bqrws">
+    <div class="bqtr"><p class="m">adentro, YO-Tengo arma tres carpetas y ordena solo lo que bajás:</p>
+      <div class="tree"><b>Música</b> \ artista \ disco<br><b>Sonidos</b> \ tipo<br><b>Link</b> · lo que bajás con un link</div></div>
+    <div class="rw"><span class="ic" data-ic="home" id="bqIc"></span><div><b id="bqNoteT">queda en tu compu</b><span id="bqNote">no se sube a ningún lado.</span></div></div>
+    <div class="rw"><span class="ic" data-ic="link"></span><div><b>¿ya tenés tus carpetas?</b><span>vinculalas desde la biblioteca: se ven donde están, sin copiarlas.</span></div></div>
+    <div id="bqOld" hidden class="bqold">
       <div class="lbl">lo que ya bajaste (<span id="bqOldPath"></span>)</div>
       <button class="choice" id="bqKeep" aria-pressed="true"><i></i><span><b>dejarlo donde está</b><small>no se mueve nada; lo ves igual en tu biblioteca.</small></span></button>
       <button class="choice" id="bqMove" aria-pressed="false"><i></i><span><b>ordenarlo acá</b><small>lo muda a la carpeta YO-Tengo, ordenado. si un proyecto de video usa esos archivos, va a dejar de encontrarlos.</small></span></button>
+    </div>
     </div>
     <div style="flex:1"></div>
     <button class="main" id="bqGo">listo</button>
@@ -688,8 +742,8 @@
   <div class="terms" id="iaNote" hidden>
     <h1>de dónde sale lo que escuchás</h1>
     <div class="rws">
-      <div class="rw"><span class="ic" data-ic="arch"></span><div><b>Internet Archive</b><span>biblioteca digital sin fines de lucro: la música libre y paquetes de sonidos.</span><button class="chipl" data-go="ia">archive.org<span class="ii" data-ic="ext"></span></button></div></div>
-      <div class="rw"><span class="ic" data-ic="wave"></span><div><b>Freesound</b><span>comunidad de sonidos libres: efectos, ambientes y foley sueltos.</span><button class="chipl" data-go="fs">freesound.org<span class="ii" data-ic="ext"></span></button></div></div>
+      <div class="rw"><span class="ic" data-ic="arch"></span><div><b>Internet Archive</b><span>biblioteca digital sin fines de lucro: acceso universal a todo el conocimiento.</span><button class="chipl" data-go="ia">archive.org<span class="ii" data-ic="ext"></span></button></div></div>
+      <div class="rw"><span class="ic" data-ic="wave"></span><div><b>Freesound</b><span>base de datos colaborativa de sonidos con licencias creative commons.</span><button class="chipl" data-go="fs">freesound.org<span class="ii" data-ic="ext"></span></button></div></div>
       <div class="rw"><span class="ic" data-logo></span><div><b>Ni_cO hace YO-Tengo</b><span>gratis, abierta y sin juntar tus datos.</span><button class="chipl" data-go="cafecito" title="para Argentina, con Mercado Pago">cafecito<span class="ii" data-ic="ext"></span></button> <button class="chipl" data-go="kofi" title="para el resto del mundo, con tarjeta">ko-fi<span class="ii" data-ic="ext"></span></button></div></div>
       <div class="rw"><span class="ic red" data-ic="heart"></span><div><b>los tres viven de apoyos</b><span>si te sirve, tocá "apoyar", abajo.</span></div></div>
     </div>
@@ -699,10 +753,11 @@
     <div class="dots" data-step="iaNote"></div>
   </div>
   <div class="terms" id="whatIs" hidden>
-    <span class="wlogo" data-logo></span>
-    <h1>YO-Tengo</h1>
-    <p class="wtx">música y sonidos libres para tus videos, y tu propio material, ordenado en tu compu.</p>
-    <div style="flex:1"></div>
+    <!-- 2.1: el logo se arma solo (intro.js); abajo aparecen los textos de a uno -->
+    <div class="wstage" id="wiStage">
+      <span class="wlogo" id="wiLogo"></span>
+      <div class="wtxs"><h1>YO-Tengo</h1><p class="wtx">música y sonidos libres</p><p class="wtx2">para tus videos, tu material, en tu compu</p></div>
+    </div>
     <button class="main" id="wiGo">ver el recorrido · 1 min</button>
     <button class="sec" id="wiNo">omitir</button>
     <p class="m sm" style="text-align:center">después lo encontrás en opciones.</p>
@@ -714,7 +769,7 @@
       <div class="rw"><span class="ic" data-ic="folder"></span><div><b>vinculá tus carpetas</b><span>en la biblioteca, "sumar": tu música y tus sonidos se ven donde están, sin copiarlos.</span></div></div>
       <div class="rw"><span class="ic" data-ic="gear"></span><div><b>opciones más simples</b><span>se despliegan de a una, y conectar freesound es más fácil.</span></div></div>
       <div class="rw"><span class="ic" data-ic="down"></span><div><b>se actualiza sola</b><span>cuando hay una versión nueva, te avisa arriba de la ventana.</span></div></div>
-      <div class="rw" id="newsTR"><span class="ic" data-ic="hand"></span><div><b>un recorrido de 1 minuto</b><span>cómo escuchar, guardar y bajar, y cómo arrastrar lo que bajaste a tu editor.</span></div></div>
+      <div class="rw" id="newsTR"><span class="ic" data-ic="hand"></span><div><b>recorrido nuevo</b><span>más corto y sin textos: un cursor te muestra cómo se usa cada parte.</span></div></div>
     </div>
     <div style="flex:1"></div>
     <button class="main" id="newsTour">ver el recorrido · 1 min</button>

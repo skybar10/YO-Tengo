@@ -1352,7 +1352,7 @@ def app_fetch(v, progress, stop):
 # ---------------------------------------------------------------- app
 # La interfaz de cada ventana solo puede llamar estas funciones (ver harden_webview).
 MAIN_CALLS = {"info", "download", "open_folder", "choose_folder", "update", "close",
-              "to_bubble", "free_search", "free_tracks", "accept_terms", "open_license",
+              "to_bubble", "free_search", "free_tracks", "accept_terms", "open_license", "license_text",
               "link_audio", "open_source", "favs", "fav_track", "fav_album", "now_playing", "set_option",
               "open_donate", "seen_ia_note", "win_resize", "credits", "drag_out",
               "snd_search", "snd_pack", "snd_favs", "snd_fav", "fs_connect", "fs_disconnect", "fs_apply", "fs_open",
@@ -2292,6 +2292,26 @@ class Api:
         self._cfg["terms"] = TERMS
         save_cfg(self._cfg)
         return True
+
+    def license_text(self):
+        """La licencia para leerla en la pantalla del inicio. El archivo está cortado a ~75 columnas:
+        acá se juntan los renglones de cada párrafo (la columna de la app es angosta), y quedan
+        en su renglón los títulos, los ítems con guion y cada oración que empieza un renglón."""
+        try:
+            raw = LICENSE_FILE.read_text("utf-8-sig")
+        except OSError:
+            return ""
+        out = []
+        for line in raw.splitlines():
+            t = line.strip()
+            prev = out[-1] if out else ""
+            if (t and prev and line.startswith(" ") and not t.startswith("- ")
+                    and not re.match(r"\d+\. ", prev) and not re.fullmatch(r"=+", prev)
+                    and not (prev[-1] in ".:" and t[0].isupper())):
+                out[-1] = prev + " " + t
+            else:
+                out.append(t)
+        return "\n".join(out).strip()
 
     def open_license(self):
         try:

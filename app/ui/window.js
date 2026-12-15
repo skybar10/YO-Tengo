@@ -112,8 +112,8 @@ window.app={
     opts=s;paintOpts();iaSeen=!!s.ia_note;upd.cur=s.version;paintUpd();paintLinked(s.linked);
     try{if(sessionStorage.ytToast){toast(sessionStorage.ytToast);delete sessionStorage.ytToast;}}catch(_){}
     newsDue=!!s.news;$("newsT").textContent=`novedades de la ${s.version}`;
-    /* quien ya vio el recorrido: las novedades se cierran con "listo" */
-    $("newsTour").hidden=$("newsTR").hidden=!!s.tour_done;$("newsGo").textContent=s.tour_done?"listo":"omitir";$("newsGo").className=s.tour_done?"main":"sec";
+    /* 2.1: el recorrido es nuevo, así que se ofrece también a quien ya vio el anterior */
+    $("newsTour").hidden=$("newsTR").hidden=false;$("newsGo").textContent="omitir";$("newsGo").className="sec";
     tourOffer=!!s.tour_offer;if(!s.ia_note)fresh=true;
     steps(s);flow();
     loadFavs();refresh();renderHome();
@@ -153,6 +153,7 @@ function flow(){
   $("whatIs").hidden=!(termsOk&&iaSeen&&!nb&&!bqWait&&!newsDue&&tourOffer&&!touring);
   if(termsOk&&iaSeen&&nb)paintBaseQ();
   paintDots();
+  if(window.introSync)introSync();
 }
 /* puntitos de paso: qué pantallas tocan esta vez. La ventana se recarga después de elegir la carpeta:
    la lista se guarda para la sesión y los puntitos siguen donde iban. */
@@ -180,8 +181,8 @@ function paintBaseQ(){
   $("bqPath").textContent=b.base_pick||b.base_suggest||"";$("bqPath").title=$("bqPath").textContent;
   const cloud=!!b.base_cloud;
   icon($("bqIc"),cloud?"warn":"home");$("bqIc").classList.toggle("warn",cloud);
-  $("bqNoteT").textContent=cloud?"ojo: esa carpeta está en OneDrive":"se ordena solo";
-  $("bqNote").textContent=cloud?"lo que guardes ahí también se sube a tu nube.":"queda en tu compu, no se sube a ningún lado.";
+  $("bqNoteT").textContent=cloud?"ojo: esa carpeta está en OneDrive":"queda en tu compu";
+  $("bqNote").textContent=cloud?"lo que guardes ahí también se sube a tu nube.":"no se sube a ningún lado.";
   $("bqOld").hidden=!old.length;$("bqOldPath").textContent=old.join(" y ");
   $("bqKeep").setAttribute("aria-pressed",bqLegacy==="keep");$("bqMove").setAttribute("aria-pressed",bqLegacy==="move");
 }
@@ -206,7 +207,7 @@ $("iaGo").onclick=async()=>{await ready();await api().seen_ia_note();await api()
 /* novedades: una vez por versión, después de la licencia */
 function showNews(){flow();}
 $("newsGo").onclick=async()=>{newsDue=false;$("news").hidden=true;await ready();api().seen_news();};
-$("newsTour").onclick=async()=>{newsDue=false;$("news").hidden=true;await ready();api().seen_news();tourStart();};
+$("newsTour").onclick=async()=>{tAudio();newsDue=false;$("news").hidden=true;await ready();api().seen_news();tourStart();};
 /* qué es YO-Tengo: ver el recorrido u omitirlo */
 $("wiGo").onclick=()=>{tourOffer=false;$("whatIs").hidden=true;tourStart();};
 $("wiNo").onclick=async()=>{tourOffer=false;flow();await ready();api().tour_end();};
@@ -235,68 +236,90 @@ $("supBtn").onclick=()=>showSup(true);
 $("supBk").onclick=()=>showSup(false);
 const overlay=()=>touring||!$("terms").hidden||!$("iaNote").hidden||!$("news").hidden||!$("whatIs").hidden||!$("baseQ").hidden||!$("addQ").hidden||!$("sup").hidden;
 
-/* ---------------------------------------------------------------- recorrido (2.0)
-   Sobre la ventana real: se oscurece todo menos lo que se explica. Mientras dura, los controles no responden.
-   El ejemplo de descarga y de arrastre es solo animación: no baja nada, no crea archivos, no usa internet. */
+/* ---------------------------------------------------------------- recorrido (2.1)
+   Sobre la ventana real: se oscurece todo menos lo que se muestra. Un cursor toca y un globito dice la palabra;
+   cada paso se repite hasta "siguiente", que se ilumina después de la primera vuelta. Mientras dura, los
+   controles no responden. Todo es simulación: no busca, no baja, no crea archivos ni usa internet.
+   Lo que se escribe en los buscadores se borra al salir; el whoosh se genera acá, con Web Audio. */
 const HAND=`<svg viewBox="0 0 24 24" fill="#fff" stroke="#111" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14.6V5a1.5 1.5 0 0 1 3 0v5.2a1.5 1.5 0 0 1 3 0v.8a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.2a5 5 0 0 1-4-2l-2.7-3.7a1.5 1.5 0 0 1 2.4-1.8z"/><path d="M12 10.2v2.3M15 11v2" fill="none"/></svg>`;
 const TOUR=[
-  {tab:"free",at:()=>[$("tabFree").parentElement],txt:"tres puertas: {music} música, {wave} sonidos y {link} link."},
-  {tab:"free",demo:"dl",txt:"{play} escuchás antes de bajar, {add} lo guardás en tus favoritos y {down} lo bajás a tu carpeta."},
-  {tab:"snd",at:()=>[$("sq").parentElement,$("sType").parentElement],txt:'sonidos funciona igual. con "comercial" ves solo lo que podés usar en videos que monetizás.'},
-  {tab:"link",at:()=>[$("url").parentElement],then:()=>[$("toBub")],txt:"pegá el link de un video tuyo o con permiso y bajalo entero o en fragmentos. o achicá a la burbuja {bub}: queda en el escritorio y, si copiás un link, te ofrece bajarlo."},
-  {tab:"lib",at:()=>[$("libBtn"),$("lbAdd").parentElement],txt:'tu biblioteca: todo lo tuyo en un lugar. lo que bajaste, tus guardados y lo que sumes: arrastrá archivos a la ventana o tocá "sumar".'},
-  {tab:"lib",demo:"drag",txt:"agarrá lo que bajaste de los puntitos {grip} y soltalo en tu editor, el escritorio o una carpeta: es el archivo real."}
+  {t:"tres pestañas",tab:"free",at:()=>[$("tabFree").parentElement],run:tTabs},
+  {t:"un tema",tab:"free",demo:()=>$("list"),run:tTrack},
+  {t:"sonidos",tab:"snd",demo:()=>$("slist"),at:()=>[$("sq").parentElement],run:tSnd},
+  {t:"tu biblioteca",tab:"lib",demo:()=>$("llist"),run:tLib,boxTop:true},
+  {t:"link",tab:"link",demo:()=>$("card"),at:()=>[$("url").parentElement,$("dl")],run:tLink}
 ];
-let touring=false,tStep=0,tSeq=0,tTimers=[],tTarget=null,tResize=0;
+let touring=false,tStep=0,tSeq=0,tTimers=[],tResize=0,tLit=new Set(),tKeep=null,tAC=null;
 $("tHand").innerHTML=HAND;
 const tWait=ms=>new Promise(r=>tTimers.push(setTimeout(r,ms)));
-async function tourStart(){await ready();api().tour_start();tourRun();}
+/* el sonido se prepara con el clic que abre el recorrido (sin un clic, el navegador no deja sonar nada) */
+function tAudio(){try{if(!tAC)tAC=new AudioContext();if(tAC.state==="suspended")tAC.resume();}catch(_){tAC=null;}}
+function tWhoosh(){
+  const ac=tAC;if(!ac)return;
+  try{
+    const t=ac.currentTime,d=.9,buf=ac.createBuffer(1,Math.round(ac.sampleRate*d),ac.sampleRate),ch=buf.getChannelData(0);
+    for(let i=0;i<ch.length;i++)ch[i]=Math.random()*2-1;
+    const src=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();
+    src.buffer=buf;f.type="bandpass";f.Q.value=1.4;
+    f.frequency.setValueAtTime(260,t);f.frequency.exponentialRampToValueAtTime(2600,t+d*.45);f.frequency.exponentialRampToValueAtTime(480,t+d);
+    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.32,t+d*.42);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+    src.connect(f).connect(g).connect(ac.destination);src.start(t);src.stop(t+d);
+  }catch(_){}
+}
+async function tourStart(){tAudio();await ready();api().tour_start();tourRun();}
 function tourRun(){
   closePop();showOpts(false);$("sup").hidden=true;
+  document.querySelectorAll("audio").forEach(a=>{if(!a.paused)a.pause();});
+  tKeep={sq:$("sq").value,url:$("url").value};tLit=new Set();
   touring=true;tStep=0;flow();$("tour").hidden=false;tourShow();
 }
-function tourStop(){tSeq++;tTimers.forEach(clearTimeout);tTimers=[];$("tHand").hidden=true;$("tDemo").hidden=true;$("tDemo").replaceChildren();
-  document.querySelectorAll(".tghost").forEach(g=>g.remove());}
+function tourStop(){
+  tSeq++;tTimers.forEach(clearTimeout);tTimers=[];
+  const h=$("tHand");h.hidden=true;h.classList.remove("tap","slow");
+  $("tDemo").hidden=true;$("tDemo").replaceChildren();$("tDemo").style.visibility="";
+  document.querySelectorAll(".tghost,.tglobo,.tmenu,.ted,.tdl").forEach(g=>g.remove());
+  if(tKeep){$("sq").value=tKeep.sq;$("url").value=tKeep.url;}
+}
 function tourShow(){
   tourStop();
   const s=TOUR[tStep],seq=tSeq;
   if(s.tab==="lib"){if(tab!=="lib")libOpen("music");}else if(tab!==s.tab)showTab(s.tab);
-  $("tTxt").replaceChildren(rich("span",null,s.txt));
+  $("tTxt").textContent=s.t;
   $("tDots").replaceChildren(...TOUR.map((_,i)=>el("i",i===tStep?"on":null)));
   $("tPrev").disabled=tStep===0;
   if(tStep===TOUR.length-1)$("tNext").textContent="listo";
   else{const i=el("span","ii");i.innerHTML=IC.chev;$("tNext").replaceChildren(document.createTextNode("siguiente"),i);}
-  tTarget=s.demo?()=>[$("tDemo")]:s.at;
-  if(s.demo)tDemoBuild(s.demo);
-  requestAnimationFrame(()=>{if(seq!==tSeq)return;tourPlace();
-    if(s.demo==="dl")tDemoDl(seq);if(s.demo==="drag")tDemoDrag(seq);});
-  /* el globito se queda donde está (se está leyendo): solo se mueve el marco */
-  if(s.then)tTimers.push(setTimeout(()=>{if(seq!==tSeq)return;tTarget=s.then;tourPlace(true);},2200));
+  $("tNext").classList.toggle("lit",tLit.has(tStep));
+  $("tDemo").hidden=!s.demo;
+  requestAnimationFrame(()=>{if(seq!==tSeq)return;tourPlace();s.run(seq);});
 }
 /* rectángulo de un elemento, en coordenadas de la capa del recorrido */
 function tRect(e){const T=$("tour").getBoundingClientRect(),r=e.getBoundingClientRect();return{l:r.left-T.left,t:r.top-T.top,r:r.right-T.left,b:r.bottom-T.top,w:r.width,h:r.height};}
-function tourPlace(keepBox){
+/* el ejemplo va arriba de la lista real (o de la tarjeta de link); el marco abarca lo que se muestra */
+function tourPlace(){
   const T=$("tour").getBoundingClientRect(),s=TOUR[tStep];
-  if(s.demo){const lst=s.demo==="dl"?$("list"):$("llist"),L=tRect(lst),d=$("tDemo");
-    d.style.left=(L.l+2)+"px";d.style.width=Math.max(200,L.w-4)+"px";d.style.top=(L.t+4)+"px";
-    if(s.demo==="dl")tLabels();}
-  const rs=tTarget().filter(Boolean).map(tRect).filter(r=>r.w);
+  if(s.demo){const L=tRect(s.demo()),d=$("tDemo");
+    d.style.left=(L.l+2)+"px";d.style.width=Math.max(200,L.w-4)+"px";d.style.top=(L.t+(s.tab==="link"?0:4))+"px";
+    d.style.minHeight=s.tab==="link"?L.h+"px":"";}
+  const rs=[...(s.at?s.at():[]),...(s.demo?[$("tDemo")]:[])].filter(Boolean).map(tRect).filter(r=>r.w);
   if(!rs.length)return;
-  const pad=s.demo?0:5,u={l:Math.min(...rs.map(r=>r.l))-pad,t:Math.min(...rs.map(r=>r.t))-pad,r:Math.max(...rs.map(r=>r.r))+pad,b:Math.max(...rs.map(r=>r.b))+pad};
+  const pad=5,u={l:Math.min(...rs.map(r=>r.l))-pad,t:Math.min(...rs.map(r=>r.t))-pad,r:Math.max(...rs.map(r=>r.r))+pad,b:Math.max(...rs.map(r=>r.b))+pad};
   const sp=$("tSpot");sp.style.left=u.l+"px";sp.style.top=u.t+"px";sp.style.width=(u.r-u.l)+"px";sp.style.height=(u.b-u.t)+"px";
-  /* el globito va debajo de lo marcado; si no entra, arriba; siempre adentro de la ventana */
-  if(keepBox)return;
+  /* el cartelito va debajo de lo marcado; si no entra, arriba; si tampoco, arriba de todo.
+     En la biblioteca va arriba de todo: abajo entra "tu editor" */
   const bx=$("tBox"),bh=bx.offsetHeight,H=T.height;
-  let top=u.b+10;if(top+bh>H-8)top=u.t-10-bh;
+  let top=s.boxTop?8:u.b+10;if(top+bh>H-8){top=u.t-10-bh;if(top<8)top=8;}
   bx.style.top=Math.max(8,Math.min(top,H-bh-8))+"px";
 }
 function tourGo(d){
   const n=tStep+d;if(n<0)return;
+  tAudio();
   if(n>=TOUR.length){tourEnd(true);return;}
   tStep=n;tourShow();
 }
 async function tourEnd(done){
-  tourStop();touring=false;$("tour").hidden=true;showTab("free");flow();
+  tourStop();tKeep=null;touring=false;$("tour").hidden=true;showTab("free");flow();
+  if(tAC){try{tAC.close();}catch(_){}tAC=null;}
   toast(done?"listo. el recorrido queda en opciones.":"el recorrido queda en opciones, cuando quieras.");
   await ready();api().tour_end();
 }
@@ -315,69 +338,141 @@ addEventListener("keydown",e=>{
 },true);
 addEventListener("resize",()=>{if(!touring)return;clearTimeout(tResize);tResize=setTimeout(()=>{if(touring)tourShow();},150);});
 /* la fila de ejemplo, igual a las de verdad */
-function tDemoRow(have){
-  const row=el("div","it"),fill=el("span","fill"),pl=icon(el("button","pl"),"play"),tx=el("div","tx"),b=el("div","b","artista de ejemplo · 3:12");
-  tx.append(el("div","a","tema de ejemplo"),b);
+function tDemoRow(have,title,sub){
+  const row=el("div","it"),fill=el("span","fill"),pl=icon(el("button","pl"),"play"),tx=el("div","tx"),b=el("div","b",sub);
+  tx.append(el("div","a",title),b);
   const fav=icon(el("button","ic2"),"add"),get=icon(el("button","get"+(have?" ok":"")),have?"have":"down"),more=icon(el("button","ic2"),"more");
   const g=el("span","dg");g.innerHTML=GRIP;
   row.append(fill,...(have?[g]:[]),pl,tx,fav,get,more);
   [pl,fav,get,more].forEach(x=>x.tabIndex=-1);
-  return{row,fill,pl,b,fav,get,g};
+  return{row,fill,pl,b,fav,get,more,g};
 }
-let tD=null;
-function tDemoBuild(kind){
-  const d=$("tDemo");tD=tDemoRow(kind==="drag");
-  if(kind==="dl"){tD.lbls=el("div","tlbls");d.replaceChildren(tD.row,tD.lbls);}
-  else{const ed=el("div","ted");tD.lane=el("div","tlane");ed.append(el("small",null,"tu editor"),tD.lane);d.replaceChildren(tD.row,ed);}
-  d.hidden=false;
-}
-/* etiquetas debajo de ▶, ⊕ y ↓: "guardar" termina en su ícono y "bajar" empieza en el suyo, para que no se lean juntas */
-function tLabels(){
-  if(!tD||!tD.lbls)return;
-  const D=$("tDemo").getBoundingClientRect(),cx=e=>{const r=e.getBoundingClientRect();return r.left+r.width/2-D.left-8;};
-  const mk=(t,e,al)=>{const s=el("span",al,t);s.style.left=cx(e)+(al==="end"?8:al==="start"?-8:0)+"px";return s;};
-  tD.lbls.replaceChildren(mk("escuchar",tD.pl),mk("guardar",tD.fav,"end"),mk("bajar",tD.get,"start"));
-}
-/* la manito: la punta del dedo va al centro de lo que toca */
-function tHandTo(e,slow){const h=$("tHand"),r=tRect(e);h.classList.toggle("slow",!!slow);h.style.left=(r.l+r.w/2-10.5)+"px";h.style.top=(r.t+r.h/2-3.5)+"px";}
+/* el cursor: la punta del dedo va al centro de lo que toca; al tocar, un globito con la palabra */
+function tHandTo(e,slow){const h=$("tHand"),r=tRect(e);h.classList.toggle("slow",!!slow);h.style.left=(r.l+r.w/2-10.5)+"px";h.style.top=(r.t+r.h/2-3.5)+"px";h.hidden=false;}
 async function tTap(){const h=$("tHand");h.classList.add("tap");await tWait(170);h.classList.remove("tap");}
-function tHandHome(){const h=$("tHand"),D=tRect($("tDemo"));h.classList.remove("slow");h.style.left=(D.r-40)+"px";h.style.top=(D.b-6)+"px";h.hidden=false;}
-/* parada 2: escuchar, guardar y bajar */
-async function tDemoDl(seq){
+function tHandHome(){const h=$("tHand"),T=$("tour").getBoundingClientRect();h.classList.remove("slow");h.style.left=(T.width-56)+"px";h.style.top=(T.height*.62)+"px";h.hidden=false;}
+function tGlobo(word,e){
+  const r=tRect(e),g=el("div","tglobo",word),dn=r.t<40;
+  g.classList.toggle("dn",dn);g.style.left=Math.max(40,Math.min(r.l+r.w/2,$("tour").clientWidth-40))+"px";g.style.top=(dn?r.b+8:r.t-8)+"px";
+  $("tour").insertBefore(g,$("tHand"));
+  tTimers.push(setTimeout(()=>g.classList.add("out"),1150));tTimers.push(setTimeout(()=>g.remove(),1450));
+}
+async function tTouch(e,word,ok){tHandTo(e);await tWait(650);if(!ok())return false;await tTap();if(word)tGlobo(word,e);return ok();}
+function tLoopDone(seq){if(seq!==tSeq)return;tLit.add(tStep);$("tNext").classList.add("lit");}
+async function tFill(d,ok,txt,end){
+  for(let p=0;p<=100;p+=5){if(!ok())return false;d.fill.style.width=p+"%";d.b.textContent=`${txt}… ${p}%`;await tWait(45);}
+  icon(d.get,"have");d.get.classList.add("ok");d.b.textContent=end;return ok();
+}
+function tReset(d,sub){icon(d.pl,"play");d.row.classList.remove("now");icon(d.fav,"add");d.fav.classList.remove("on");icon(d.get,"down");d.get.classList.remove("ok");d.fill.style.width="0";d.b.textContent=sub;}
+/* paso 1: las tres pestañas */
+async function tTabs(seq){
   const ok=()=>seq===tSeq;
   while(ok()){
-    const d=tD;icon(d.fav,"add");d.fav.classList.remove("on");icon(d.get,"down");d.get.classList.remove("ok");
-    d.fill.style.width="0";d.b.textContent="artista de ejemplo · 3:12";
-    tHandHome();await tWait(500);if(!ok())return;
-    tHandTo(d.pl);await tWait(700);if(!ok())return;await tTap();
-    icon(d.pl,"pause");d.row.classList.add("now");await tWait(1100);if(!ok())return;
-    icon(d.pl,"play");d.row.classList.remove("now");
-    tHandTo(d.fav);await tWait(700);if(!ok())return;await tTap();
-    icon(d.fav,"added");d.fav.classList.add("on");await tWait(600);if(!ok())return;
-    tHandTo(d.get);await tWait(700);if(!ok())return;await tTap();
-    for(let p=0;p<=100;p+=4){if(!ok())return;d.fill.style.width=p+"%";d.b.textContent=`bajando… ${p}%`;await tWait(55);}
-    icon(d.get,"have");d.get.classList.add("ok");d.b.textContent="listo, en tu carpeta";
-    await tWait(2200);
+    tHandHome();await tWait(400);if(!ok())return;
+    for(const [id,w,tb] of [["tabFree","música","free"],["tabSnd","sonidos","snd"],["tabLink","link","link"]]){
+      if(!await tTouch($(id),w,ok))return;
+      showTab(tb);await tWait(950);if(!ok())return;
+    }
+    tLoopDone(seq);await tWait(900);
   }
 }
-/* parada 6: agarrarlo de ⠿ y soltarlo en tu editor */
-async function tDemoDrag(seq){
-  const ok=()=>seq===tSeq;
+/* paso 2: un tema. escuchar, favoritos, descargar y ⋯ con sus opciones */
+async function tTrack(seq){
+  const ok=()=>seq===tSeq,sub="artista de ejemplo · 3:12",d=tDemoRow(false,"tema de ejemplo",sub);
+  $("tDemo").replaceChildren(d.row);tourPlace();
   while(ok()){
-    const d=tD;d.lane.replaceChildren();
-    tHandHome();await tWait(500);if(!ok())return;
-    tHandTo(d.g);await tWait(700);if(!ok())return;
-    const h=$("tHand");h.classList.add("tap");
-    const gr=tRect(d.g),ln=tRect(d.lane),gh=el("div","tghost","tema de ejemplo.mp3");
+    tReset(d,sub);tHandHome();await tWait(450);if(!ok())return;
+    if(!await tTouch(d.pl,"escuchar",ok))return;
+    icon(d.pl,"pause");d.row.classList.add("now");await tWait(1200);if(!ok())return;
+    icon(d.pl,"play");d.row.classList.remove("now");
+    if(!await tTouch(d.fav,"favoritos",ok))return;
+    icon(d.fav,"added");d.fav.classList.add("on");await tWait(700);if(!ok())return;
+    if(!await tTouch(d.get,"descargar",ok))return;
+    if(!await tFill(d,ok,"bajando","listo, en tu carpeta"))return;
+    await tWait(700);if(!ok())return;
+    if(!await tTouch(d.more,"más opciones",ok))return;
+    const m=tMenu(d.more,[["queue","agregar a la cola"],["copy","copiar créditos"],["ext","ver en internet archive"]]);
+    await tWait(2000);if(!ok())return;m.remove();
+    tLoopDone(seq);await tWait(700);
+  }
+}
+/* el menú de ⋯, igual al de verdad (solo dibujo) */
+function tMenu(anchor,items){
+  const m=el("div","pop tmenu");
+  items.forEach(([ic,label])=>{const b=el("div","mi");b.innerHTML=IC[ic];b.append(el("span",null,label));m.append(b);});
+  $("tour").insertBefore(m,$("tHand"));
+  const r=tRect(anchor),H=$("tour").clientHeight,W=$("tour").clientWidth,mh=m.offsetHeight,mw=m.offsetWidth;
+  m.style.left=Math.max(8,Math.min(r.r-mw,W-mw-8))+"px";m.style.top=(r.b+4+mh>H-8?r.t-4-mh:r.b+4)+"px";
+  return m;
+}
+/* paso 3: sonidos. busca "whoosh", lo escucha (suena de verdad, generado acá) y lo baja */
+async function tSnd(seq){
+  const ok=()=>seq===tSeq,sub="sonido de ejemplo · 0:01",d=tDemoRow(false,"whoosh de ejemplo",sub),sq=$("sq");
+  $("tDemo").replaceChildren(d.row);tourPlace();
+  while(ok()){
+    tReset(d,sub);$("tDemo").style.visibility="hidden";sq.value="";
+    tHandHome();await tWait(400);if(!ok())return;
+    if(!await tTouch(sq,null,ok))return;
+    for(const ch of "whoosh"){sq.value+=ch;await tWait(95);if(!ok())return;}
+    if(!await tTouch($("sqGo"),"buscar",ok))return;
+    await tWait(350);if(!ok())return;$("tDemo").style.visibility="";await tWait(450);if(!ok())return;
+    if(!await tTouch(d.pl,"escuchar",ok))return;
+    icon(d.pl,"pause");d.row.classList.add("now");tWhoosh();await tWait(1000);if(!ok())return;
+    icon(d.pl,"play");d.row.classList.remove("now");
+    if(!await tTouch(d.get,"descargar",ok))return;
+    if(!await tFill(d,ok,"bajando","listo, en tu carpeta de sonidos"))return;
+    tLoopDone(seq);await tWait(1500);
+  }
+}
+/* paso 4: biblioteca. aparecen los puntitos; lo agarra y lo lleva afuera, a "tu editor" (entra desde el borde) */
+async function tLib(seq){
+  const ok=()=>seq===tSeq,d=tDemoRow(true,"tema de ejemplo","artista de ejemplo · 3:12"),h=$("tHand");
+  $("tDemo").replaceChildren(d.row);tourPlace();
+  while(ok()){
+    d.g.classList.remove("show");h.classList.remove("tap");
+    tHandHome();await tWait(400);if(!ok())return;
+    tHandTo(d.b);await tWait(700);if(!ok())return;
+    d.g.classList.add("show");tGlobo("puntitos",d.g);await tWait(900);if(!ok())return;
+    tHandTo(d.g);await tWait(650);if(!ok())return;
+    h.classList.add("tap");tGlobo("arrastrar",d.g);
+    const gr=tRect(d.g),gh=el("div","tghost","tema de ejemplo.mp3");
     gh.style.left=(gr.l+6)+"px";gh.style.top=(gr.t+4)+"px";$("tour").insertBefore(gh,h);
-    await tWait(250);if(!ok())return;
-    const tx=ln.l+ln.w*.2,ty=ln.t;
+    /* la ventana del editor entra desde la derecha, como si estuviera al lado */
+    const ed=el("div","ted"),lane=el("div","tlane"),vid=el("div","tlane v");
+    ed.append(el("small",null,"tu editor"),vid,lane);vid.append(el("i"));
+    const R=tRect(d.row);ed.style.top=Math.min(R.b+18,$("tour").clientHeight-120)+"px";
+    $("tour").insertBefore(ed,gh);
+    await tWait(60);if(!ok())return;ed.classList.add("show");await tWait(500);if(!ok())return;
+    const ln=tRect(lane),tx=ln.l+ln.w*.12,ty=ln.t+2;
     gh.style.left=tx+"px";gh.style.top=ty+"px";
     h.classList.add("slow");h.style.left=(tx-4)+"px";h.style.top=(ty+4)+"px";
     await tWait(950);if(!ok())return;
-    h.classList.remove("tap");gh.remove();
-    d.lane.append(el("div","tclip","tema de ejemplo.mp3"));
-    await tWait(2200);
+    h.classList.remove("tap");gh.remove();lane.append(el("div","tclip","tema de ejemplo.mp3"));tGlobo("soltar",lane);
+    await tWait(1700);if(!ok())return;
+    ed.classList.remove("show");await tWait(450);if(!ok())return;ed.remove();
+    tLoopDone(seq);await tWait(500);
+  }
+}
+/* paso 5: link. pega un link de ejemplo y lo baja */
+async function tLink(seq){
+  const ok=()=>seq===tSeq,url=$("url"),sub="video de ejemplo · 2:40";
+  const c=el("div","it tcard"),fill=el("span","fill"),tx=el("div","tx"),b=el("div","b",sub),get=el("span","get");
+  tx.append(el("div","a","mi video"),b);c.append(fill,tx);
+  $("tDemo").replaceChildren(c);
+  const R=tRect($("dl")),dl=el("div","tdl","descargar");
+  Object.assign(dl.style,{left:R.l+"px",top:R.t+"px",width:R.w+"px",height:R.h+"px"});$("tour").insertBefore(dl,$("tHand"));
+  tourPlace();
+  const d={fill,b,get};
+  while(ok()){
+    url.value="";c.style.visibility="hidden";fill.style.width="0";b.textContent=sub;dl.classList.remove("on");
+    tHandHome();await tWait(400);if(!ok())return;
+    if(!await tTouch(url,"pegar",ok))return;
+    url.value="https://ejemplo.com/mi-video";await tWait(500);if(!ok())return;
+    if(!await tTouch($("buscar"),"buscar",ok))return;
+    await tWait(350);if(!ok())return;c.style.visibility="";dl.classList.add("on");await tWait(500);if(!ok())return;
+    if(!await tTouch(dl,"descargar",ok))return;
+    if(!await tFill(d,ok,"bajando","listo, en tu carpeta link"))return;
+    tLoopDone(seq);await tWait(1600);
   }
 }
 
@@ -435,7 +530,7 @@ async function linkFolder(kind){
   paintLinked(r.linked);toast("carpeta vinculada: ya aparece en tu biblioteca");
 }
 $("linkAdd").onclick=()=>menu($("linkAdd"),[[null,"de música",()=>linkFolder("music")],[null,"de sonidos",()=>linkFolder("snd")]]);
-$("termsLic").onclick=$("lic").onclick=async()=>{await ready();api().open_license();};
+$("lic").onclick=async()=>{await ready();api().open_license();};
 $("openFolder").onclick=async()=>{await ready();api().open_folder();};
 $("statOpen").onclick=async()=>{await ready();api().open_folder("music");};
 
