@@ -55,7 +55,7 @@ cd "ffmpeg-$FFMPEG_VER"
 ./configure --prefix="$PREFIX" --arch=arm64 --cc=clang \
   --disable-autodetect --disable-gpl --disable-nonfree --disable-shared --enable-static \
   --disable-doc --disable-ffplay --disable-debug \
-  --enable-pthreads --enable-zlib --enable-bzlib --enable-iconv --enable-securetransport \
+  --enable-pthreads --enable-zlib --enable-bzlib --enable-securetransport \
   --enable-libmp3lame \
   --extra-cflags="$CFLAGS -I$PREFIX/include" --extra-ldflags="-mmacosx-version-min=$MACOSX_DEPLOYMENT_TARGET -L$PREFIX/lib"
 make -j"$JOBS"
