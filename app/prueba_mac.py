@@ -396,6 +396,12 @@ def prueba_primera(r):
                 if not d or "x" not in d:
                     break
                 print("pantalla", k, d, flush=True)
+                c = js("(()=>{const t=[...document.querySelectorAll('.terms')].find(x=>!x.hidden);"
+                       "const c=t&&[...t.querySelectorAll('input[type=checkbox]')].find(x=>x.offsetParent&&!x.checked);"
+                       "if(!c)return null;const q=c.getBoundingClientRect();return [q.left+q.width/2,q.top+q.height/2]})()")
+                if c:                                    # "leí y acepto": se tilda antes, como lo haría cualquiera
+                    clic(api._main, *c)
+                    time.sleep(0.6)
                 clic(api._main, d["x"], d["y"])
                 time.sleep(1.5)
         except Exception:
