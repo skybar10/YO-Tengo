@@ -9,6 +9,10 @@ import sys
 if sys.platform != "darwin":
     sys.exit("main_mac.py es la versión de Mac. En Windows se usa main.py.")
 
+import registro_mac  # noqa: E402
+
+registro_mac.abrir()        # primero: así queda anotado hasta un error al cargar la app
+
 import plataforma_mac  # noqa: E402
 
 if __name__ == "__main__":

@@ -217,6 +217,21 @@ def prueba_codigo(r):
         finally:
             M.CFG_FILE = cfg
     r.check("api de la ventana", api)
+
+    def registro():
+        R = P.R
+        M.log("prueba-log", Path.home() / "Music" / "x.mp3")
+        texto = R.ultimas(50)
+        sin_usuario = "~/Music/x.mp3" in texto and str(Path.home()) not in texto
+        url = P.url_problema(R.ultimas(60))
+        largo = P.url_problema("\n".join(f"línea {i} " + "x" * 80 for i in range(3000)))
+        cuerpo = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)["body"][0]
+        ok = sin_usuario and "prueba-log" in texto and url.startswith(P.ISSUES) and len(largo) <= 7000 \
+            and "Mac: YO-Tengo" in cuerpo and R.PRUEBA in P.informe() \
+            and {"mac_aviso_ok", "mac_registro", "mac_reportar", "mac_js_error"} <= P.MAC_CALLS \
+            and not {"upd_get", "upd_install"} & P.MAC_CALLS
+        return ok, {"archivo": str(R.ARCHIVO), "url": len(url), "largo": len(largo), "datos": R.datos(), "final": texto[-400:]}
+    r.check("registro de errores: anota sin el nombre de usuario y arma el aviso para github", registro)
     r.check("internet archive responde", lambda: M.ia_search("jazz").get("ok"), esencial=False)
 
     def actualizar():
@@ -288,7 +303,7 @@ def prueba_ventana(r):
     M.convert(wav, tema, "mp3", False, types.SimpleNamespace(proc=None))
     M.CFG_FILE.parent.mkdir(parents=True, exist_ok=True)
     M.CFG_FILE.write_text(json.dumps({"terms": M.TERMS, "base": str(base), "ia_note": True, "tour": "done",
-                                      "seen_ver": M.VERSION, "tip_seen": True}), encoding="utf-8")
+                                      "seen_ver": M.VERSION, "tip_seen": True, "mac_aviso": True}), encoding="utf-8")
     salida = r.salida
     reloj = threading.Timer(150, lambda: os._exit(3))       # si algo se cuelga, la prueba no queda abierta
     reloj.daemon = True
@@ -325,7 +340,26 @@ def prueba_ventana(r):
                 return js("!document.getElementById('optPanel').hidden") is True, {"x": x, "y": y}
             r.check("un clic de mouse en el botón de opciones (arriba de todo) lo abre", boton_arriba)
             r.check("foto: opciones", lambda: foto(api._main, salida / "2-opciones.png"))
+            js("document.getElementById('optPanel').scrollTop=1e5")
+            time.sleep(0.5)
+            r.check("foto: opciones, abajo (avisar un problema)", lambda: foto(api._main, salida / "2b-opciones-abajo.png"))
             js("showOpts(false)")
+
+            def aviso_y_errores():
+                abiertas = []
+                P.abrir_url = abiertas.append                  # en la prueba no se abre el navegador
+                js("setTimeout(function(){throw new Error('prueba-js-123')},0)")
+                js("document.getElementById('macRep').click()")
+                t = time.monotonic()
+                while not abiertas and time.monotonic() - t < 10:
+                    time.sleep(0.3)
+                time.sleep(1)
+                copiado = P.clip_text()
+                visto = js("document.getElementById('macAviso').hidden")
+                ok = bool(abiertas) and abiertas[0].startswith(P.ISSUES) and "para Mac" in copiado \
+                    and "prueba-js-123" in P.R.ultimas(80) and visto is True
+                return ok, {"url": abiertas[:1], "copiado": copiado[:300], "aviso escondido": visto}
+            r.check("avisar un problema: copia el registro y abre github; los errores de la página se anotan", aviso_y_errores)
 
             def escuchar():
                 x = api._lib.listing("music")
@@ -404,6 +438,18 @@ def prueba_primera(r):
                     time.sleep(0.6)
                 clic(api._main, d["x"], d["y"])
                 time.sleep(1.5)
+
+            def aviso():
+                js("(()=>{const t=document.getElementById('tour');if(t&&!t.hidden)document.getElementById('tSkip').click()})()")
+                t = time.monotonic()
+                while time.monotonic() - t < 10 and js("document.getElementById('macAviso').hidden") is not False:
+                    time.sleep(0.3)
+                foto(api._main, salida / "primera-aviso.png")
+                q = js("(()=>{const q=document.getElementById('macAvisoOk').getBoundingClientRect();return [q.left+q.width/2,q.top+q.height/2]})()")
+                clic(api._main, *q)
+                time.sleep(1)
+                return js("document.getElementById('macAviso').hidden") is True and api._cfg.get("mac_aviso") is True, q
+            r.check("aviso del registro: aparece después de la bienvenida y se cierra con entendido", aviso)
         except Exception:
             r.check("prueba de primera vez", lambda: (False, traceback.format_exc()))
         finally:

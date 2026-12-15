@@ -6,6 +6,7 @@ Versión para Mac con chip Apple (M1 o posterior). Se arma en GitHub Actions: no
 
 - `app/main.py` es el mismo de Windows, sin cambios. `app/plataforma_mac.py` lo carga y reemplaza solo lo que en Mac funciona distinto: ventana, portapapeles, papelera, llavero (clave de Freesound), carpetas y los programas de ayuda.
 - `app/main_mac.py` arranca la app. `app/prueba_mac.py` tiene las pruebas que corren en GitHub.
+- `app/registro_mac.py`: registro de errores de la versión de prueba (`~/Library/Application Support/YoTengo/registro.txt`). Queda en la Mac; sale solo con "avisar un problema" en opciones, que lo copia y abre un issue en GitHub. Al publicar otra prueba, cambiá `PRUEBA` ahí.
 - La única línea tocada de la interfaz (`app/ui/window.html`) deja escuchar los archivos de tu biblioteca desde un servidor local de la app (`http://127.0.0.1`), porque en Mac no existe la carpeta virtual de WebView2.
 - Primera versión: sin burbuja, sin arrastrar archivos afuera y sin el actualizador de la app (el de Windows ofrecería el instalador de Windows). El botón para actualizar yt-dlp sí anda.
 - yt-dlp, ffmpeg y deno van adentro de la app en `bin.tar`. La primera vez se copian a `~/Library/Application Support/YoTengo/bin`: así actualizar yt-dlp no toca la app (cambiar algo adentro de `YO-Tengo.app` rompería su firma).

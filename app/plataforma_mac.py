@@ -9,6 +9,8 @@ Así main.py se puede seguir cambiando para Windows y la versión de Mac lo sigu
 
 Primera versión para Mac: sin burbuja, sin arrastrar archivos afuera de la ventana y sin
 actualizador de la app (el de Windows ofrecería el instalador de Windows).
+Es una versión de prueba: anota los errores en un archivo de la Mac (registro_mac.py), que sale
+solo si la persona toca "avisar un problema" en opciones.
 Se arranca con main_mac.py; la compila mac/YoTengo-mac.spec.
 """
 import ctypes
@@ -84,6 +86,7 @@ import library as L       # noqa: E402
 _Win32.activo = False
 
 import webview            # noqa: E402
+import registro_mac as R  # noqa: E402
 
 FROZEN = M.FROZEN
 # compilada: Contents/Frameworks (ahí PyInstaller deja ui, LICENCIA.txt y bin.tar, o un enlace a ellos)
@@ -97,7 +100,9 @@ AUDIO = L.LIB_EXT | M.DRAG_EXT
 LLAVERO = ("YO-Tengo-freesound", "freesound")     # servicio y cuenta en el llavero de macOS
 SECURITY = "/usr/bin/security"
 # Mac: lo que la ventana puede llamar. Sin las del actualizador de la app (en Mac está apagado).
-MAC_CALLS = M.MAIN_CALLS - {"upd_check", "upd_get", "upd_cancel", "upd_install", "upd_skip", "upd_page"}
+# Más las de la versión de prueba: el aviso del registro, verlo, "avisar un problema" y los errores de la página.
+MAC_CALLS = (M.MAIN_CALLS - {"upd_check", "upd_get", "upd_cancel", "upd_install", "upd_skip", "upd_page"}) \
+    | {"mac_aviso_ok", "mac_registro", "mac_reportar", "mac_js_error"}
 
 
 # ---------------------------------------------------------------- carpetas
@@ -420,6 +425,88 @@ def host_of(self, path):
     return None
 
 
+# ---------------------------------------------------------------- registro de errores (versión de prueba)
+ISSUES = "https://github.com/skybar10/YO-Tengo/issues/new"
+_explain = M.explain
+_work = M.Downloader._work
+
+
+def log(*a):
+    """Lo que main.py anota con log(): en Mac va al registro de errores."""
+    R.anotar(*a)
+    if M.DEBUG:
+        print("[YO-Tengo]", *a, file=sys.stderr, flush=True)
+
+
+def explain(text, fallback):
+    """Antes de pasar el error de yt-dlp a algo entendible, se anota lo que dijo tal cual."""
+    R.anotar("yt-dlp dijo:", str(text)[-1500:])
+    return _explain(text, fallback)
+
+
+def work(self, job, emit):
+    try:
+        return _work(self, job, emit)
+    except Exception:
+        R.excepcion("descarga")
+        raise
+
+
+def informe():
+    """Lo que copia "avisar un problema": la versión, la Mac y el final del registro."""
+    return f"YO-Tengo {M.VERSION} para Mac ({R.PRUEBA}) · {R.datos()}\n\n{R.ultimas(400) or '(el registro está vacío)'}\n"
+
+
+def url_problema(registro):
+    """La página de GitHub para contar un problema, ya con los datos de la Mac y el final del registro
+    (lo que entre en la dirección: el registro entero queda copiado)."""
+    arriba = ("Contá qué pasó:\n- Qué estabas haciendo:\n- Qué pasó:\n\n"
+              f"Mac: YO-Tengo {M.VERSION} para Mac ({R.PRUEBA}) · {R.datos()}\n\n"
+              "Final del registro de errores (podés borrar lo que no quieras mostrar):\n")
+    lineas = registro.splitlines()
+    while True:
+        cuerpo = arriba + "```text\n" + "\n".join(lineas) + "\n```\n"
+        url = ISSUES + "?" + urllib.parse.urlencode({"title": "[Mac] ", "body": cuerpo})
+        if len(url) <= 7000 or not lineas:
+            return url
+        lineas = lineas[max(1, len(lineas) // 5):]
+
+
+def abrir_url(url):
+    subprocess.Popen(["/usr/bin/open", url], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def mac_aviso_ok(self):
+    """Ya vio el aviso de que la app anota los errores: no se muestra más."""
+    self._cfg["mac_aviso"] = True
+    M.save_cfg(self._cfg)
+    return True
+
+
+def mac_registro(self):
+    """Abre el registro en TextEdit, para leerlo."""
+    if not R.ARCHIVO.exists():
+        return False
+    subprocess.Popen(["/usr/bin/open", "-e", str(R.ARCHIVO)], stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return True
+
+
+def mac_reportar(self):
+    """"Avisar un problema": copia el registro y abre GitHub con el problema ya empezado."""
+    copiado = clip_set(informe())
+    abrir_url(url_problema(R.ultimas(60)))
+    return {"ok": True, "copiado": copiado}
+
+
+def mac_js_error(self, texto):
+    """Un error de la página (la interfaz): se anota, hasta 30 por vez que se abre la app."""
+    n = getattr(self, "_errores_js", 0)
+    if n < 30 and isinstance(texto, str):
+        self._errores_js = n + 1
+        R.anotar("ventana:", texto[:800])
+
+
 # ---------------------------------------------------------------- la ventana
 # Se agrega a la página al cargarla: esconde lo que en Mac no está (burbuja, arrastrar afuera,
 # actualizador de la app, bordes de Windows para cambiar el tamaño: en Mac se usan los del sistema).
@@ -437,6 +524,40 @@ try{TOUR[3].txt="pegá el link de un video tuyo o con permiso y bajalo entero o 
   TOUR.splice(5,1);var t=document.getElementById("tourAgain");t=t&&t.closest(".opt");t=t&&t.querySelector("small");
   if(t)t.textContent=t.textContent.replace("6 pasos","5 pasos");}catch(e){}
 var n=document.querySelector("#newsTR span:not(.ic)");if(n)n.textContent="cómo escuchar, guardar y bajar, y dónde queda todo.";
+/* versión de prueba: los errores de la página van al registro (queda en esta Mac) */
+var nE=0;function rep(m){if(nE++<30)try{pywebview.api.mac_js_error(String(m).slice(0,800))}catch(e){}}
+window.addEventListener("error",function(e){rep((e.message||"error")+" ("+String(e.filename||"").split("/").pop()+":"+(e.lineno||0)+")"+(e.error&&e.error.stack?"\n"+e.error.stack:""));});
+window.addEventListener("unhandledrejection",function(e){var r=e.reason;rep("promesa: "+(r&&(r.stack||r.message)||r));});
+/* opciones: "avisar un problema" */
+var op=document.getElementById("optPanel");
+if(op&&!document.getElementById("macRep")){
+  var h=document.createElement("h3");h.textContent="versión de prueba";
+  var o=document.createElement("div");o.className="opt";
+  o.innerHTML='<span>avisar un problema<small id="macRepSt">copia el registro de errores y abre github para contarlo</small></span>'+
+    '<span class="acts"><button class="lnk" id="macLog" title="abrir el registro de errores">ver</button><button class="lnk" id="macRep">avisar</button></span>';
+  op.appendChild(h);op.appendChild(o);
+  document.getElementById("macLog").onclick=function(){pywebview.api.mac_registro().then(function(ok){if(!ok)toast("todavía no hay nada anotado.");});};
+  document.getElementById("macRep").onclick=function(){pywebview.api.mac_reportar().then(function(r){
+    var c=r&&r.copiado,s=document.getElementById("macRepSt");
+    if(s)s.textContent=c?"copiado. contalo en github, o pegáselo (⌘V) a quien te pasó la app.":"se abrió github para contarlo.";
+    toast(c?"registro copiado":"se abrió github");});};
+}
+/* aviso, una sola vez, cuando no haya otra pantalla abierta (bienvenida, recorrido) */
+var sup=document.getElementById("sup"),av=document.getElementById("macAviso");
+if(!av&&sup){
+  av=document.createElement("div");av.className="terms";av.id="macAviso";av.hidden=true;
+  av.innerHTML='<h1>versión de prueba para Mac</h1><div class="rws">'+
+    '<div class="rw"><span class="ic" data-ic="check"></span><div><b>anota los errores</b><span>si algo falla, la app lo anota en un archivo de esta Mac, para poder arreglarlo.</span></div></div>'+
+    '<div class="rw"><span class="ic" data-ic="home"></span><div><b>no se manda nada solo</b><span>el archivo queda en tu compu. sale solo si vos lo mandás, y antes lo podés leer.</span></div></div>'+
+    '<div class="rw"><span class="ic red" data-ic="heart"></span><div><b>si algo anda mal</b><span>en opciones (el engranaje de arriba), "avisar un problema": copia el registro y abre github para contarlo.</span></div></div>'+
+    '</div><div style="flex:1"></div><button class="main" id="macAvisoOk">entendido</button>';
+  sup.parentNode.insertBefore(av,sup);
+  av.querySelectorAll("[data-ic]").forEach(function(e){try{e.innerHTML=IC[e.dataset.ic]||""}catch(_){}});
+  document.getElementById("macAvisoOk").onclick=function(){av.hidden=true;try{pywebview.api.mac_aviso_ok()}catch(e){}};
+}
+if(__AVISO__&&av){var libre=0,iv=setInterval(function(){
+  var t=document.getElementById("tour"),ocupado=[].some.call(document.querySelectorAll(".terms"),function(x){return !x.hidden&&x!==av})||(t&&!t.hidden);
+  libre=ocupado?0:libre+1;if(libre>=2){clearInterval(iv);av.hidden=false;}},700);}
 })();"""
 
 
@@ -459,7 +580,7 @@ def _on_main_loaded(self):
     self._page = True
     self._glass = False
     try:
-        self._main.evaluate_js(UI_MAC)
+        self._main.evaluate_js(UI_MAC.replace("__AVISO__", "false" if self._cfg.get("mac_aviso") else "true"))
     except Exception as e:
         M.log("ui mac:", e)
     if first:
@@ -599,6 +720,8 @@ def _adaptar():
     M.YTDLP, M.DENO = BIN / "yt-dlp" / YTDLP_EXE, BIN / "deno"
     M.FFMPEG, M.FFPROBE = M.FFMPEG_DIR / "ffmpeg", M.FFMPEG_DIR / "ffprobe"
     M.LICENSE_FILE = RECURSOS / "LICENCIA.txt"
+    M.log, M.explain = log, explain                        # versión de prueba: los errores van al registro
+    M.Downloader._work = work
     M.FS_FORM["desc"] = M.FS_FORM["desc"].replace("a free Windows desktop app", "a free desktop app for Windows and Mac")
     for name in ("downloads_dir", "music_dir", "nice", "base_ok", "child_env", "popen", "update_ytdlp",
                  "clip_text", "recycle", "key_seal", "key_open"):
@@ -622,6 +745,10 @@ def _adaptar():
     A.credits = credits
     A.fs_copy = fs_copy
     A.fs_disconnect = fs_disconnect
+    A.mac_aviso_ok = mac_aviso_ok
+    A.mac_registro = mac_registro
+    A.mac_reportar = mac_reportar
+    A.mac_js_error = mac_js_error
 
 
 _adaptar()
@@ -643,6 +770,7 @@ def tamano_inicial(cfg):
 
 def arrancar(despues=None):
     """Lo que en Windows es main.main(). despues(api): para las pruebas (corre en otro hilo)."""
+    R.inicio(M.VERSION)
     preparar_bin()
     threading.Thread(target=M.check_ytdlp, daemon=True).start()
     api = M.Api()
@@ -661,6 +789,7 @@ def arrancar(despues=None):
     if despues:
         threading.Thread(target=despues, args=(api,), daemon=True).start()
     webview.start(gui="cocoa", private_mode=True, localization=MENU)
+    R.anotar("── cerró")
     return api
 
 

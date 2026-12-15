@@ -45,6 +45,17 @@ AL USARLA
 - Lo que bajás queda en tu compu. La app no tiene cuentas, publicidad ni estadísticas.
 
 
+ES UNA VERSIÓN DE PRUEBA: ANOTA LOS ERRORES
+
+Si algo falla, la app lo anota en un archivo de tu Mac, para poder arreglarlo.
+No se manda nada solo: el archivo sale únicamente si vos lo mandás.
+
+Si algo anda mal: tocá el engranaje (arriba) > "avisar un problema" > avisar.
+La app copia el registro y abre la página de GitHub para contarlo (hace falta una cuenta de
+GitHub, que es gratis). Si no tenés, pegá lo copiado (Comando + V) en un mensaje a quien te
+pasó la app. Con "ver" lo podés leer antes de mandarlo.
+
+
 VERSIONES NUEVAS
 
 En Mac, por ahora, la app no se actualiza sola. Cuando haya una versión nueva, bajás el
