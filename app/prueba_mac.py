@@ -175,6 +175,13 @@ def prueba_codigo(r):
         return d.proc.wait(5) != 0
     r.check("cancelar corta el proceso y sus hijos", cancelar)
 
+    def sin_nombre():
+        import http.server
+        srv = http.server.HTTPServer(("127.0.0.1", 0), http.server.BaseHTTPRequestHandler)
+        srv.server_close()
+        return srv.server_name == "127.0.0.1", srv.server_name
+    r.check("los servidores no consultan el nombre de la compu (aviso de red local)", sin_nombre)
+
     def biblioteca():
         base = tmp / "YO-Tengo"
         f = base / L.MUSIC / "Artista" / "Tema ñandú.mp3"
@@ -290,9 +297,10 @@ def prueba_ventana(r):
     def despues(api):
         try:
             t0 = time.monotonic()
-            while not api._page and time.monotonic() - t0 < 40:
+            while not api._page and time.monotonic() - t0 < 60:
                 time.sleep(0.2)
-            r.check("la ventana carga", lambda: api._page)
+            seg = round(time.monotonic() - t0, 1)
+            r.check("la ventana carga en menos de 10 s", lambda: (api._page and seg < 10, f"{seg} s"))
             time.sleep(3)
             js = api._main.evaluate_js
             r.check("foto: inicio", lambda: foto(api._main, salida / "1-inicio.png"))
@@ -374,9 +382,10 @@ def prueba_primera(r):
     def despues(api):
         try:
             t0 = time.monotonic()
-            while not api._page and time.monotonic() - t0 < 40:
+            while not api._page and time.monotonic() - t0 < 60:
                 time.sleep(0.2)
-            r.check("la ventana carga", lambda: api._page)
+            seg = round(time.monotonic() - t0, 1)
+            r.check("la ventana carga en menos de 10 s", lambda: (api._page and seg < 10, f"{seg} s"))
             time.sleep(3)
             js = api._main.evaluate_js
             for k in range(1, 6):

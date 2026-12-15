@@ -12,11 +12,13 @@ actualizador de la app (el de Windows ofrecería el instalador de Windows).
 Se arranca con main_mac.py; la compila mac/YoTengo-mac.spec.
 """
 import ctypes
+import http.server
 import mimetypes
 import os
 import secrets
 import shutil
 import signal
+import socketserver
 import subprocess
 import sys
 import tarfile
@@ -365,7 +367,7 @@ class ServidorBiblioteca:
 
     def iniciar(self, lib):
         import bottle
-        from socketserver import TCPServer, ThreadingMixIn
+        from socketserver import ThreadingMixIn
         from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
         token = secrets.token_urlsafe(24)
         app = bottle.Bottle()
@@ -389,13 +391,6 @@ class ServidorBiblioteca:
         class Hilos(ThreadingMixIn, WSGIServer):
             daemon_threads = True
 
-            def server_bind(self):
-                # como WSGIServer, pero sin averiguar el nombre de la compu (socket.getfqdn):
-                # esa consulta puede hacer que macOS pregunte por la "red local"
-                TCPServer.server_bind(self)
-                self.server_name, self.server_port = "127.0.0.1", self.server_address[1]
-                self.setup_environ()
-
         srv = make_server("127.0.0.1", 0, app, server_class=Hilos, handler_class=Callado)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         self.base = f"http://127.0.0.1:{srv.server_port}/{token}/"
@@ -403,6 +398,15 @@ class ServidorBiblioteca:
 
 
 servidor = ServidorBiblioteca()
+
+
+def _server_bind(self):
+    """Como http.server.HTTPServer.server_bind, sin averiguar el nombre de la compu (socket.getfqdn).
+    En Mac esa consulta sale a la red local: macOS pregunta si YO-Tengo puede "buscar dispositivos en
+    la red local" y la ventana tarda en abrir. Lo usan el servidor de pywebview y el de la biblioteca."""
+    socketserver.TCPServer.server_bind(self)
+    host, port = self.server_address[:2]
+    self.server_name, self.server_port = str(host), port
 
 
 def host_of(self, path):
@@ -587,6 +591,7 @@ def blindar(permitidas):
 # ---------------------------------------------------------------- adaptar main.py
 def _adaptar():
     os.startfile = abrir                                   # open_folder y open_license (main.py) lo usan
+    http.server.HTTPServer.server_bind = _server_bind
     M.CREATE_NO_WINDOW = 0                                 # en Mac, subprocess no acepta otro valor
     M.CFG_FILE = APOYO / "config.json"
     M.UPD_DIR = APOYO / "actualizacion"
