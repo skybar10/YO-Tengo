@@ -148,7 +148,9 @@ def main():
     # publicar
     notes = out / "notas.md"
     notes.write_text(
-        a.notas.read_text(encoding="utf-8").strip()
+        f"**Para instalar: bajá solo `{SETUP}`** (abajo, en Assets) y abrilo. Los demás archivos son para"
+        " la verificación de la firma y las licencias.\n\n"
+        + a.notas.read_text(encoding="utf-8").strip()
         + f"\n\n---\n\n**Instalar:** bajá `{SETUP}` y abrilo. Si ya tenés YO-Tengo, la app te avisa sola"
           " y se actualiza desde opciones; tu configuración y tus archivos se conservan.\n\n"
           f"**SHA-256** de `{SETUP}`:\n```\n{sha}\n```\n"
