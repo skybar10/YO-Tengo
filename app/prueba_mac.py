@@ -540,9 +540,11 @@ def prueba_ventana(r):
                                 if m is not None:
                                     orden = [w.windowNumber() for w in AppKit.NSApp.orderedWindows()]
                                     nw = api._main.native
+                                    # el orden de la lista no sirve: el cuadro lo dibuja otro proceso de macOS.
+                                    # Manda el nivel: un nivel más alto siempre queda delante.
                                     info.update(panel=int(m.level()), ventana=int(nw.level()), visible=bool(m.isVisible()),
-                                                delante=(m.windowNumber() in orden and nw.windowNumber() in orden
-                                                         and orden.index(m.windowNumber()) < orden.index(nw.windowNumber())))
+                                                orden_local=(m.windowNumber() in orden and nw.windowNumber() in orden
+                                                             and orden.index(m.windowNumber()) < orden.index(nw.windowNumber())))
                             finally:
                                 ev.set()
                         AppHelper.callAfter(go)
@@ -567,7 +569,7 @@ def prueba_ventana(r):
                 th.join(20)
                 time.sleep(1)
                 despues = nivel()
-                ok = info.get("delante") is True and info.get("visible") is True \
+                ok = info.get("panel", -1) > info.get("ventana", 99) and info.get("visible") is True \
                     and info.get("ventana") == AppKit.NSNormalWindowLevel and res is None \
                     and despues.get("level") == AppKit.NSStatusWindowLevel
                 return ok, {"con el cuadro abierto": info, "resultado": res, "después": despues}
