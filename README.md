@@ -2,6 +2,10 @@
 
 Música y sonidos libres para tus videos, y tu propio material, ordenado en tu compu.
 
+### [⬇ Descargar para Windows](https://github.com/skybar10/YO-Tengo/releases/latest/download/YoTengo-Setup.exe)
+
+Siempre baja la última versión. Windows 10 y 11.
+
 App de escritorio para Windows 10 y 11. Gratis, sin cuentas, sin publicidad y sin estadísticas. Creada por **Ni_cO**.
 
 *Free Windows desktop app (Spanish UI) to find, preview and organize Creative Commons and public domain music and sounds, plus your own material. GPL v3.*
