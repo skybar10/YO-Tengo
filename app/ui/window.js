@@ -109,10 +109,11 @@ window.app={
     document.body.classList.toggle("solid",!s.glass);termsOk=!!s.terms;baseInfo=s;
     pref={fmt:s.fmt||"mp3",lfmt:s.lfmt||"mp3",norm:!!s.norm};
     auto=s.auto!==false;
-    opts=s;paintOpts();iaSeen=!!s.ia_note;upd.cur=s.version;paintUpd();
+    opts=s;paintOpts();iaSeen=!!s.ia_note;upd.cur=s.version;paintUpd();paintLinked(s.linked);
+    try{if(sessionStorage.ytToast){toast(sessionStorage.ytToast);delete sessionStorage.ytToast;}}catch(_){}
     newsDue=!!s.news;$("newsT").textContent=`novedades de la ${s.version}`;
-    /* quien ya vio el recorrido: las novedades se cierran con "listo" */
-    $("newsTour").hidden=$("newsTR").hidden=!!s.tour_done;$("newsGo").textContent=s.tour_done?"listo":"omitir";$("newsGo").className=s.tour_done?"main":"sec";
+    /* 2.1: el recorrido es nuevo, así que se ofrece también a quien ya vio el anterior */
+    $("newsTour").hidden=$("newsTR").hidden=false;$("newsGo").textContent="omitir";$("newsGo").className="sec";
     tourOffer=!!s.tour_offer;if(!s.ia_note)fresh=true;
     steps(s);flow();
     loadFavs();refresh();renderHome();
@@ -125,6 +126,7 @@ window.app={
     if(cmd==="prev")$("pPrev").click();
     if(cmd==="fav"&&now&&!cur().lib)favTrack(cur());
   },
+  shrink(on){document.body.classList.toggle("shrink",!!on);},
   load(url){if(busy)return;showTab("link");$("url").value=url;onUrlInput();buscar();},
   ev([name,d]){
     if(name==="done")tipSoon();
@@ -152,6 +154,7 @@ function flow(){
   $("whatIs").hidden=!(termsOk&&iaSeen&&!nb&&!bqWait&&!newsDue&&tourOffer&&!touring);
   if(termsOk&&iaSeen&&nb)paintBaseQ();
   paintDots();
+  if(window.introSync)introSync();
 }
 /* puntitos de paso: qué pantallas tocan esta vez. La ventana se recarga después de elegir la carpeta:
    la lista se guarda para la sesión y los puntitos siguen donde iban. */
@@ -179,8 +182,8 @@ function paintBaseQ(){
   $("bqPath").textContent=b.base_pick||b.base_suggest||"";$("bqPath").title=$("bqPath").textContent;
   const cloud=!!b.base_cloud;
   icon($("bqIc"),cloud?"warn":"home");$("bqIc").classList.toggle("warn",cloud);
-  $("bqNoteT").textContent=cloud?"ojo: esa carpeta está en OneDrive":"se ordena solo";
-  $("bqNote").textContent=cloud?"lo que guardes ahí también se sube a tu nube.":"queda en tu compu, no se sube a ningún lado.";
+  $("bqNoteT").textContent=cloud?"ojo: esa carpeta está en OneDrive":"queda en tu compu";
+  $("bqNote").textContent=cloud?"lo que guardes ahí también se sube a tu nube.":"no se sube a ningún lado.";
   $("bqOld").hidden=!old.length;$("bqOldPath").textContent=old.join(" y ");
   $("bqKeep").setAttribute("aria-pressed",bqLegacy==="keep");$("bqMove").setAttribute("aria-pressed",bqLegacy==="move");
 }
@@ -205,7 +208,7 @@ $("iaGo").onclick=async()=>{await ready();await api().seen_ia_note();await api()
 /* novedades: una vez por versión, después de la licencia */
 function showNews(){flow();}
 $("newsGo").onclick=async()=>{newsDue=false;$("news").hidden=true;await ready();api().seen_news();};
-$("newsTour").onclick=async()=>{newsDue=false;$("news").hidden=true;await ready();api().seen_news();tourStart();};
+$("newsTour").onclick=async()=>{tAudio();newsDue=false;$("news").hidden=true;await ready();api().seen_news();tourStart();};
 /* qué es YO-Tengo: ver el recorrido u omitirlo */
 $("wiGo").onclick=()=>{tourOffer=false;$("whatIs").hidden=true;tourStart();};
 $("wiNo").onclick=async()=>{tourOffer=false;flow();await ready();api().tour_end();};
@@ -234,68 +237,94 @@ $("supBtn").onclick=()=>showSup(true);
 $("supBk").onclick=()=>showSup(false);
 const overlay=()=>touring||!$("terms").hidden||!$("iaNote").hidden||!$("news").hidden||!$("whatIs").hidden||!$("baseQ").hidden||!$("addQ").hidden||!$("sup").hidden;
 
-/* ---------------------------------------------------------------- recorrido (2.0)
-   Sobre la ventana real: se oscurece todo menos lo que se explica. Mientras dura, los controles no responden.
-   El ejemplo de descarga y de arrastre es solo animación: no baja nada, no crea archivos, no usa internet. */
+/* ---------------------------------------------------------------- recorrido (2.1)
+   Sobre la ventana real: se oscurece todo menos lo que se muestra. Un cursor toca y un globito dice la palabra;
+   cada paso se repite hasta "siguiente", que se ilumina después de la primera vuelta. Mientras dura, los
+   controles no responden. Todo es simulación: no busca, no baja, no crea archivos ni usa internet.
+   Lo que se escribe en los buscadores se borra al salir; el whoosh se genera acá, con Web Audio. */
 const HAND=`<svg viewBox="0 0 24 24" fill="#fff" stroke="#111" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14.6V5a1.5 1.5 0 0 1 3 0v5.2a1.5 1.5 0 0 1 3 0v.8a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.2a5 5 0 0 1-4-2l-2.7-3.7a1.5 1.5 0 0 1 2.4-1.8z"/><path d="M12 10.2v2.3M15 11v2" fill="none"/></svg>`;
+/* pre: los pasos 3 a 5 arrancan en música; el cursor toca la pestaña (o el estante) y recién ahí se marca lo de adentro */
 const TOUR=[
-  {tab:"free",at:()=>[$("tabFree").parentElement],txt:"tres puertas: {music} música, {wave} sonidos y {link} link."},
-  {tab:"free",demo:"dl",txt:"{play} escuchás antes de bajar, {add} lo guardás en tus favoritos y {down} lo bajás a tu carpeta."},
-  {tab:"snd",at:()=>[$("sq").parentElement,$("sType").parentElement],txt:'sonidos funciona igual. con "comercial" ves solo lo que podés usar en videos que monetizás.'},
-  {tab:"link",at:()=>[$("url").parentElement],then:()=>[$("toBub")],txt:"pegá el link de un video tuyo o con permiso y bajalo entero o en fragmentos. o achicá a la burbuja {bub}: queda en el escritorio y, si copiás un link, te ofrece bajarlo."},
-  {tab:"lib",at:()=>[$("libBtn"),$("lbAdd").parentElement],txt:'tu biblioteca: todo lo tuyo en un lugar. lo que bajaste, tus guardados y lo que sumes: arrastrá archivos a la ventana o tocá "sumar".'},
-  {tab:"lib",demo:"drag",txt:"agarrá lo que bajaste de los puntitos {grip} y soltalo en tu editor, el escritorio o una carpeta: es el archivo real."}
+  {t:"tres pestañas",tab:"free",at:()=>[$("tabFree").parentElement],run:tTabs},
+  {t:"escucha, guarda, descarga y más",tab:"free",demo:()=>$("list"),run:tTrack},
+  {t:"busca, escucha, guarda, descarga, arrastra",tab:"snd",pre:"tabSnd",word:"sonidos",demo:()=>$("slist"),at:()=>[$("sq").parentElement],run:tSnd},
+  {t:"pega un link y descarga",tab:"link",pre:"tabLink",word:"link",demo:()=>$("card"),at:()=>[$("url").parentElement],run:tLink},
+  {t:"todos tus archivos en un solo lugar",tab:"lib",pre:"libBtn",word:"biblioteca",demo:()=>$("llist"),at:()=>[$("lbMus").closest(".row"),$("lbQ"),$("lbViews")],run:tLib}
 ];
-let touring=false,tStep=0,tSeq=0,tTimers=[],tTarget=null,tResize=0;
+/* tPre: mientras el cursor va a la pestaña, el marco abarca solo la pestaña */
+let touring=false,tStep=0,tSeq=0,tTimers=[],tResize=0,tLit=new Set(),tKeep=null,tAC=null,tPre=false;
 $("tHand").innerHTML=HAND;
 const tWait=ms=>new Promise(r=>tTimers.push(setTimeout(r,ms)));
-async function tourStart(){await ready();api().tour_start();tourRun();}
+/* el sonido se prepara con el clic que abre el recorrido (sin un clic, el navegador no deja sonar nada) */
+function tAudio(){try{if(!tAC)tAC=new AudioContext();if(tAC.state==="suspended")tAC.resume();}catch(_){tAC=null;}}
+function tWhoosh(){
+  const ac=tAC;if(!ac)return;
+  try{
+    const t=ac.currentTime,d=.9,buf=ac.createBuffer(1,Math.round(ac.sampleRate*d),ac.sampleRate),ch=buf.getChannelData(0);
+    for(let i=0;i<ch.length;i++)ch[i]=Math.random()*2-1;
+    const src=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();
+    src.buffer=buf;f.type="bandpass";f.Q.value=1.4;
+    f.frequency.setValueAtTime(260,t);f.frequency.exponentialRampToValueAtTime(2600,t+d*.45);f.frequency.exponentialRampToValueAtTime(480,t+d);
+    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.32,t+d*.42);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+    src.connect(f).connect(g).connect(ac.destination);src.start(t);src.stop(t+d);
+  }catch(_){}
+}
+async function tourStart(){tAudio();await ready();api().tour_start();tourRun();}
 function tourRun(){
   closePop();showOpts(false);$("sup").hidden=true;
+  document.querySelectorAll("audio").forEach(a=>{if(!a.paused)a.pause();});
+  tKeep={sq:$("sq").value,url:$("url").value,lbq:$("lbQ").value};tLit=new Set();
   touring=true;tStep=0;flow();$("tour").hidden=false;tourShow();
 }
-function tourStop(){tSeq++;tTimers.forEach(clearTimeout);tTimers=[];$("tHand").hidden=true;$("tDemo").hidden=true;$("tDemo").replaceChildren();
-  document.querySelectorAll(".tghost").forEach(g=>g.remove());}
+function tourStop(){
+  tSeq++;tTimers.forEach(clearTimeout);tTimers=[];tPre=false;
+  const h=$("tHand");h.hidden=true;h.classList.remove("tap","slow");
+  $("tDemo").hidden=true;$("tDemo").replaceChildren();$("tDemo").style.visibility="";
+  document.querySelectorAll(".tghost,.tglobo,.tmenu,.ted,.tdl").forEach(g=>g.remove());
+  if(tKeep){$("sq").value=tKeep.sq;$("url").value=tKeep.url;$("lbQ").value=tKeep.lbq;}
+  if(window.paintLbKind)paintLbKind();$("llist").style.visibility="";
+}
 function tourShow(){
   tourStop();
   const s=TOUR[tStep],seq=tSeq;
-  if(s.tab==="lib"){if(tab!=="lib")libOpen("music");}else if(tab!==s.tab)showTab(s.tab);
-  $("tTxt").replaceChildren(rich("span",null,s.txt));
+  tGoTab(s.tab);
+  $("tTxt").textContent=s.t;
   $("tDots").replaceChildren(...TOUR.map((_,i)=>el("i",i===tStep?"on":null)));
   $("tPrev").disabled=tStep===0;
   if(tStep===TOUR.length-1)$("tNext").textContent="listo";
   else{const i=el("span","ii");i.innerHTML=IC.chev;$("tNext").replaceChildren(document.createTextNode("siguiente"),i);}
-  tTarget=s.demo?()=>[$("tDemo")]:s.at;
-  if(s.demo)tDemoBuild(s.demo);
-  requestAnimationFrame(()=>{if(seq!==tSeq)return;tourPlace();
-    if(s.demo==="dl")tDemoDl(seq);if(s.demo==="drag")tDemoDrag(seq);});
-  /* el globito se queda donde está (se está leyendo): solo se mueve el marco */
-  if(s.then)tTimers.push(setTimeout(()=>{if(seq!==tSeq)return;tTarget=s.then;tourPlace(true);},2200));
+  $("tNext").classList.toggle("lit",tLit.has(tStep));
+  $("tDemo").hidden=!s.demo;
+  requestAnimationFrame(()=>{if(seq!==tSeq)return;tourPlace();s.run(seq);});
 }
 /* rectángulo de un elemento, en coordenadas de la capa del recorrido */
 function tRect(e){const T=$("tour").getBoundingClientRect(),r=e.getBoundingClientRect();return{l:r.left-T.left,t:r.top-T.top,r:r.right-T.left,b:r.bottom-T.top,w:r.width,h:r.height};}
-function tourPlace(keepBox){
+function tGoTab(t){if(t==="lib"){if(tab!=="lib")libOpen("music");}else if(tab!==t)showTab(t);}
+/* el ejemplo va arriba de la lista real (o de la tarjeta de link); el marco abarca lo que se muestra.
+   Mientras el cursor va a la pestaña (tPre), el marco abarca solo la pestaña y el ejemplo no se mueve */
+function tourPlace(){
   const T=$("tour").getBoundingClientRect(),s=TOUR[tStep];
-  if(s.demo){const lst=s.demo==="dl"?$("list"):$("llist"),L=tRect(lst),d=$("tDemo");
-    d.style.left=(L.l+2)+"px";d.style.width=Math.max(200,L.w-4)+"px";d.style.top=(L.t+4)+"px";
-    if(s.demo==="dl")tLabels();}
-  const rs=tTarget().filter(Boolean).map(tRect).filter(r=>r.w);
+  if(s.demo&&!tPre){const L=tRect(s.demo()),d=$("tDemo");
+    d.style.left=(L.l+2)+"px";d.style.width=Math.max(200,L.w-4)+"px";d.style.top=(L.t+(s.tab==="link"?0:4))+"px";
+    d.style.minHeight="";}
+  const rs=(tPre?[$(s.pre)]:[...(s.at?s.at():[]),...(s.demo?[$("tDemo")]:[])]).filter(Boolean).map(tRect).filter(r=>r.w);
   if(!rs.length)return;
-  const pad=s.demo?0:5,u={l:Math.min(...rs.map(r=>r.l))-pad,t:Math.min(...rs.map(r=>r.t))-pad,r:Math.max(...rs.map(r=>r.r))+pad,b:Math.max(...rs.map(r=>r.b))+pad};
+  const pad=5,u={l:Math.min(...rs.map(r=>r.l))-pad,t:Math.min(...rs.map(r=>r.t))-pad,r:Math.max(...rs.map(r=>r.r))+pad,b:Math.max(...rs.map(r=>r.b))+pad};
   const sp=$("tSpot");sp.style.left=u.l+"px";sp.style.top=u.t+"px";sp.style.width=(u.r-u.l)+"px";sp.style.height=(u.b-u.t)+"px";
-  /* el globito va debajo de lo marcado; si no entra, arriba; siempre adentro de la ventana */
-  if(keepBox)return;
+  /* el cartelito va pegado debajo de lo marcado; si no entra, pegado arriba; si tampoco, abajo de todo */
   const bx=$("tBox"),bh=bx.offsetHeight,H=T.height;
-  let top=u.b+10;if(top+bh>H-8)top=u.t-10-bh;
-  bx.style.top=Math.max(8,Math.min(top,H-bh-8))+"px";
+  let top=u.b+8;if(top+bh>H-8){top=u.t-8-bh;if(top<8)top=H-bh-8;}
+  bx.style.top=Math.max(8,top)+"px";
 }
 function tourGo(d){
   const n=tStep+d;if(n<0)return;
+  tAudio();
   if(n>=TOUR.length){tourEnd(true);return;}
   tStep=n;tourShow();
 }
 async function tourEnd(done){
-  tourStop();touring=false;$("tour").hidden=true;showTab("free");flow();
+  tourStop();tKeep=null;touring=false;$("tour").hidden=true;showTab("free");flow();
+  if(tAC){try{tAC.close();}catch(_){}tAC=null;}
   toast(done?"listo. el recorrido queda en opciones.":"el recorrido queda en opciones, cuando quieras.");
   await ready();api().tour_end();
 }
@@ -314,92 +343,232 @@ addEventListener("keydown",e=>{
 },true);
 addEventListener("resize",()=>{if(!touring)return;clearTimeout(tResize);tResize=setTimeout(()=>{if(touring)tourShow();},150);});
 /* la fila de ejemplo, igual a las de verdad */
-function tDemoRow(have){
-  const row=el("div","it"),fill=el("span","fill"),pl=icon(el("button","pl"),"play"),tx=el("div","tx"),b=el("div","b","artista de ejemplo · 3:12");
-  tx.append(el("div","a","tema de ejemplo"),b);
+function tDemoRow(have,title,sub){
+  const row=el("div","it"),fill=el("span","fill"),pl=icon(el("button","pl"),"play"),tx=el("div","tx"),b=el("div","b",sub);
+  tx.append(el("div","a",title),b);
   const fav=icon(el("button","ic2"),"add"),get=icon(el("button","get"+(have?" ok":"")),have?"have":"down"),more=icon(el("button","ic2"),"more");
   const g=el("span","dg");g.innerHTML=GRIP;
   row.append(fill,...(have?[g]:[]),pl,tx,fav,get,more);
   [pl,fav,get,more].forEach(x=>x.tabIndex=-1);
-  return{row,fill,pl,b,fav,get,g};
+  return{row,fill,pl,b,fav,get,more,g};
 }
-let tD=null;
-function tDemoBuild(kind){
-  const d=$("tDemo");tD=tDemoRow(kind==="drag");
-  if(kind==="dl"){tD.lbls=el("div","tlbls");d.replaceChildren(tD.row,tD.lbls);}
-  else{const ed=el("div","ted");tD.lane=el("div","tlane");ed.append(el("small",null,"tu editor"),tD.lane);d.replaceChildren(tD.row,ed);}
-  d.hidden=false;
-}
-/* etiquetas debajo de ▶, ⊕ y ↓: "guardar" termina en su ícono y "bajar" empieza en el suyo, para que no se lean juntas */
-function tLabels(){
-  if(!tD||!tD.lbls)return;
-  const D=$("tDemo").getBoundingClientRect(),cx=e=>{const r=e.getBoundingClientRect();return r.left+r.width/2-D.left-8;};
-  const mk=(t,e,al)=>{const s=el("span",al,t);s.style.left=cx(e)+(al==="end"?8:al==="start"?-8:0)+"px";return s;};
-  tD.lbls.replaceChildren(mk("escuchar",tD.pl),mk("guardar",tD.fav,"end"),mk("bajar",tD.get,"start"));
-}
-/* la manito: la punta del dedo va al centro de lo que toca */
-function tHandTo(e,slow){const h=$("tHand"),r=tRect(e);h.classList.toggle("slow",!!slow);h.style.left=(r.l+r.w/2-10.5)+"px";h.style.top=(r.t+r.h/2-3.5)+"px";}
+/* el cursor: la punta del dedo va al centro de lo que toca; al tocar, un globito con la palabra */
+function tHandTo(e,slow){const h=$("tHand"),r=tRect(e);h.classList.toggle("slow",!!slow);h.style.left=(r.l+r.w/2-10.5)+"px";h.style.top=(r.t+r.h/2-3.5)+"px";h.hidden=false;}
 async function tTap(){const h=$("tHand");h.classList.add("tap");await tWait(170);h.classList.remove("tap");}
-function tHandHome(){const h=$("tHand"),D=tRect($("tDemo"));h.classList.remove("slow");h.style.left=(D.r-40)+"px";h.style.top=(D.b-6)+"px";h.hidden=false;}
-/* parada 2: escuchar, guardar y bajar */
-async function tDemoDl(seq){
+function tHandHome(){const h=$("tHand"),T=$("tour").getBoundingClientRect();h.classList.remove("slow");h.style.left=(T.width-56)+"px";h.style.top=(T.height*.62)+"px";h.hidden=false;}
+function tGlobo(word,e){
+  const r=tRect(e),g=el("div","tglobo",word),dn=r.t<40;
+  g.classList.toggle("dn",dn);g.style.left=Math.max(40,Math.min(r.l+r.w/2,$("tour").clientWidth-40))+"px";g.style.top=(dn?r.b+8:r.t-8)+"px";
+  $("tour").insertBefore(g,$("tHand"));
+  tTimers.push(setTimeout(()=>g.classList.add("out"),1150));tTimers.push(setTimeout(()=>g.remove(),1450));
+}
+async function tTouch(e,word,ok){tHandTo(e);await tWait(650);if(!ok())return false;await tTap();if(word)tGlobo(word,e);return ok();}
+function tLoopDone(seq){if(seq!==tSeq)return;tLit.add(tStep);$("tNext").classList.add("lit");}
+async function tFill(d,ok,txt,end){
+  for(let p=0;p<=100;p+=5){if(!ok())return false;d.fill.style.width=p+"%";d.b.textContent=`${txt}… ${p}%`;await tWait(45);}
+  icon(d.get,"have");d.get.classList.add("ok");d.b.textContent=end;return ok();
+}
+function tReset(d,sub){icon(d.pl,"play");d.row.classList.remove("now");icon(d.fav,"add");d.fav.classList.remove("on");icon(d.get,"down");d.get.classList.remove("ok");d.fill.style.width="0";d.b.textContent=sub;}
+/* paso 1: las tres pestañas */
+async function tTabs(seq){
   const ok=()=>seq===tSeq;
   while(ok()){
-    const d=tD;icon(d.fav,"add");d.fav.classList.remove("on");icon(d.get,"down");d.get.classList.remove("ok");
-    d.fill.style.width="0";d.b.textContent="artista de ejemplo · 3:12";
-    tHandHome();await tWait(500);if(!ok())return;
-    tHandTo(d.pl);await tWait(700);if(!ok())return;await tTap();
-    icon(d.pl,"pause");d.row.classList.add("now");await tWait(1100);if(!ok())return;
-    icon(d.pl,"play");d.row.classList.remove("now");
-    tHandTo(d.fav);await tWait(700);if(!ok())return;await tTap();
-    icon(d.fav,"added");d.fav.classList.add("on");await tWait(600);if(!ok())return;
-    tHandTo(d.get);await tWait(700);if(!ok())return;await tTap();
-    for(let p=0;p<=100;p+=4){if(!ok())return;d.fill.style.width=p+"%";d.b.textContent=`bajando… ${p}%`;await tWait(55);}
-    icon(d.get,"have");d.get.classList.add("ok");d.b.textContent="listo, en tu carpeta";
-    await tWait(2200);
+    tHandHome();await tWait(400);if(!ok())return;
+    for(const [id,w,tb] of [["tabFree","música","free"],["tabSnd","sonidos","snd"],["tabLink","link","link"]]){
+      if(!await tTouch($(id),w,ok))return;
+      showTab(tb);await tWait(950);if(!ok())return;
+    }
+    tLoopDone(seq);await tWait(900);
   }
 }
-/* parada 6: agarrarlo de ⠿ y soltarlo en tu editor */
-async function tDemoDrag(seq){
-  const ok=()=>seq===tSeq;
+/* paso 2: un tema. escuchar, guardar (favoritos), descargar y ⋯ con sus opciones */
+async function tTrack(seq){
+  const ok=()=>seq===tSeq,sub="artista de ejemplo · 3:12",d=tDemoRow(false,"tema de ejemplo",sub);
+  $("tDemo").replaceChildren(d.row);tourPlace();
   while(ok()){
-    const d=tD;d.lane.replaceChildren();
-    tHandHome();await tWait(500);if(!ok())return;
-    tHandTo(d.g);await tWait(700);if(!ok())return;
-    const h=$("tHand");h.classList.add("tap");
-    const gr=tRect(d.g),ln=tRect(d.lane),gh=el("div","tghost","tema de ejemplo.mp3");
-    gh.style.left=(gr.l+6)+"px";gh.style.top=(gr.t+4)+"px";$("tour").insertBefore(gh,h);
-    await tWait(250);if(!ok())return;
-    const tx=ln.l+ln.w*.2,ty=ln.t;
-    gh.style.left=tx+"px";gh.style.top=ty+"px";
-    h.classList.add("slow");h.style.left=(tx-4)+"px";h.style.top=(ty+4)+"px";
-    await tWait(950);if(!ok())return;
-    h.classList.remove("tap");gh.remove();
-    d.lane.append(el("div","tclip","tema de ejemplo.mp3"));
-    await tWait(2200);
+    tReset(d,sub);tHandHome();await tWait(450);if(!ok())return;
+    if(!await tTouch(d.pl,"escuchar",ok))return;
+    icon(d.pl,"pause");d.row.classList.add("now");await tWait(1200);if(!ok())return;
+    icon(d.pl,"play");d.row.classList.remove("now");
+    if(!await tTouch(d.fav,"guardar",ok))return;
+    icon(d.fav,"added");d.fav.classList.add("on");await tWait(700);if(!ok())return;
+    if(!await tTouch(d.get,"descargar",ok))return;
+    if(!await tFill(d,ok,"bajando","listo, en tu carpeta"))return;
+    await tWait(700);if(!ok())return;
+    if(!await tTouch(d.more,"más opciones",ok))return;
+    const m=tMenu(d.more,[["queue","agregar a la cola"],["copy","copiar créditos"],["ext","ver en internet archive"]]);
+    await tWait(2000);if(!ok())return;m.remove();
+    tLoopDone(seq);await tWait(700);
+  }
+}
+/* el menú de ⋯, igual al de verdad (solo dibujo) */
+function tMenu(anchor,items){
+  const m=el("div","pop tmenu");
+  items.forEach(([ic,label,sub])=>{const b=el("div","mi");b.innerHTML=IC[ic];
+    if(sub){b.classList.add("two");const t=el("span");t.append(el("b",null,label),el("small",null,sub));b.append(t);}else b.append(el("span",null,label));m.append(b);});
+  $("tour").insertBefore(m,$("tHand"));
+  const r=tRect(anchor),H=$("tour").clientHeight,W=$("tour").clientWidth,mh=m.offsetHeight,mw=m.offsetWidth;
+  /* abre hacia abajo, salvo que no entre o que tape el cartelito (con "siguiente"); entonces, hacia arriba */
+  const B=tRect($("tBox")),dn=r.b+4,hitsBox=dn<B.b&&dn+mh>B.t;
+  m.style.left=Math.max(8,Math.min(r.r-mw,W-mw-8))+"px";m.style.top=Math.max(8,(dn+mh>H-8||hitsBox)?r.t-4-mh:dn)+"px";
+  return m;
+}
+/* pasos 3 a 5: arranca en música, el cursor toca la pestaña y recién ahí se marca lo de adentro */
+async function tPreTab(ok){
+  const s=TOUR[tStep];
+  tPre=true;$("tDemo").style.visibility="hidden";showTab("free");tourPlace();
+  tHandHome();await tWait(400);if(!ok())return false;
+  if(!await tTouch($(s.pre),s.word,ok))return false;
+  tGoTab(s.tab);tPre=false;tourPlace();await tWait(500);return ok();
+}
+/* agarra el archivo de los puntitos y lo lleva afuera, a "tu editor" (entra desde el borde derecho, como una ventana
+   de al lado, debajo del cartelito y de lo marcado: lo que esté más abajo) */
+async function tDrag(d,name,ok){
+  const h=$("tHand");
+  tHandTo(d.g);await tWait(650);if(!ok())return false;
+  h.classList.add("tap");tGlobo("arrastrar",d.g);
+  const gr=tRect(d.g),gh=el("div","tghost",name);
+  gh.style.left=(gr.l+6)+"px";gh.style.top=(gr.t+4)+"px";$("tour").insertBefore(gh,h);
+  const ed=el("div","ted"),lane=el("div","tlane"),vid=el("div","tlane v");
+  ed.append(el("small",null,"tu editor"),vid,lane);vid.append(el("i"));
+  /* el cartelito y el marco pueden estar moviéndose: se usa su lugar final */
+  const bx=$("tBox"),sp=$("tSpot"),bb=Math.max(parseFloat(bx.style.top)+bx.offsetHeight,parseFloat(sp.style.top)+parseFloat(sp.style.height));
+  ed.style.top=Math.min(bb+12,$("tour").clientHeight-110)+"px";
+  $("tour").insertBefore(ed,gh);
+  await tWait(60);if(!ok())return false;ed.classList.add("show");await tWait(500);if(!ok())return false;
+  const ln=tRect(lane),tx=ln.l+ln.w*.12,ty=ln.t+2;
+  gh.style.left=tx+"px";gh.style.top=ty+"px";
+  h.classList.add("slow");h.style.left=(tx-4)+"px";h.style.top=(ty+4)+"px";
+  await tWait(950);if(!ok())return false;
+  h.classList.remove("tap");gh.remove();lane.append(el("div","tclip",name));tGlobo("soltar",lane);
+  await tWait(1700);if(!ok())return false;
+  ed.classList.remove("show");await tWait(450);if(!ok())return false;ed.remove();
+  return true;
+}
+/* paso 3: sonidos. toca la pestaña, busca "whoosh", lo escucha (suena de verdad, generado acá), lo guarda, lo baja
+   y lo arrastra a "tu editor" */
+async function tSnd(seq){
+  const ok=()=>seq===tSeq,sub="sonido de ejemplo · 0:01",d=tDemoRow(false,"whoosh de ejemplo",sub),sq=$("sq");
+  $("tDemo").replaceChildren(d.row);tourPlace();
+  while(ok()){
+    tReset(d,sub);sq.value="";d.g.remove();d.g.classList.remove("show");$("tHand").classList.remove("tap");
+    if(!await tPreTab(ok))return;
+    if(!await tTouch(sq,null,ok))return;
+    for(const ch of "whoosh"){sq.value+=ch;await tWait(95);if(!ok())return;}
+    if(!await tTouch($("sqGo"),"buscar",ok))return;
+    await tWait(350);if(!ok())return;$("tDemo").style.visibility="";await tWait(450);if(!ok())return;
+    if(!await tTouch(d.pl,"escuchar",ok))return;
+    icon(d.pl,"pause");d.row.classList.add("now");tWhoosh();await tWait(1000);if(!ok())return;
+    icon(d.pl,"play");d.row.classList.remove("now");
+    if(!await tTouch(d.fav,"guardar",ok))return;
+    icon(d.fav,"added");d.fav.classList.add("on");await tWait(600);if(!ok())return;
+    if(!await tTouch(d.get,"descargar",ok))return;
+    if(!await tFill(d,ok,"bajando","listo, en tu carpeta de sonidos"))return;
+    /* ya bajado: aparecen los puntitos para arrastrarlo */
+    d.row.insertBefore(d.g,d.pl);await tWait(30);if(!ok())return;d.g.classList.add("show");await tWait(500);if(!ok())return;
+    if(!await tDrag(d,"whoosh de ejemplo.wav",ok))return;
+    tLoopDone(seq);await tWait(500);
+  }
+}
+/* paso 4: link. toca la pestaña, pega un link de ejemplo y lo baja */
+async function tLink(seq){
+  const ok=()=>seq===tSeq,url=$("url"),sub="video de ejemplo · 2:40";
+  const c=el("div","it tcard"),fill=el("span","fill"),tx=el("div","tx"),b=el("div","b",sub),get=el("span","get");
+  tx.append(el("div","a","mi video"),b);c.append(fill,tx);
+  $("tDemo").replaceChildren(c);
+  const R=tRect($("dl")),dl=el("div","tdl","descargar");
+  Object.assign(dl.style,{left:R.l+"px",top:R.t+"px",width:R.w+"px",height:R.h+"px"});$("tour").insertBefore(dl,$("tHand"));
+  tourPlace();
+  const d={fill,b,get};
+  while(ok()){
+    url.value="";c.style.visibility="hidden";fill.style.width="0";b.textContent=sub;dl.classList.remove("on");
+    dl.style.visibility="hidden";
+    if(!await tPreTab(ok))return;
+    $("tDemo").style.visibility="";dl.style.visibility="";
+    if(!await tTouch(url,"pegar",ok))return;
+    url.value="https://ejemplo.com/mi-video";await tWait(500);if(!ok())return;
+    if(!await tTouch($("buscar"),"buscar",ok))return;
+    await tWait(350);if(!ok())return;c.style.visibility="";dl.classList.add("on");await tWait(500);if(!ok())return;
+    if(!await tTouch(dl,"descargar",ok))return;
+    if(!await tFill(d,ok,"bajando","listo, en tu carpeta link"))return;
+    tLoopDone(seq);await tWait(1600);
+  }
+}
+/* paso 5: biblioteca, al final. toca el estante; toda la biblioteca queda marcada y la usa con archivos de ejemplo:
+   pasa a sonidos, busca escribiendo y toca "sumar" (el cartelito cambia y se ve el menú). Va despacio. */
+async function tLib(seq){
+  const ok=()=>seq===tSeq,txt=TOUR[tStep].t;
+  const mus=[["tema de ejemplo","artista de ejemplo · 3:12"],["otro tema","otra artista · 2:47"]].map(([a,x])=>tDemoRow(true,a,x));
+  const snd=[["whoosh de ejemplo","sonido · 0:01"],["lluvia de ejemplo","sonido · 0:12"]].map(([a,x])=>tDemoRow(true,a,x));
+  [...mus,...snd].forEach(d=>d.g.classList.add("show"));
+  const kind=k=>{$("lbMus").setAttribute("aria-pressed",k==="music");$("lbSnd").setAttribute("aria-pressed",k==="snd");};
+  const show=rs=>{$("tDemo").replaceChildren(...rs.map(d=>d.row));tourPlace();};
+  show(mus);$("llist").style.visibility="hidden";    // la lista real no asoma debajo del ejemplo
+  while(ok()){
+    $("tTxt").textContent=txt;kind("music");$("lbQ").value="";show(mus);
+    if(!await tPreTab(ok))return;
+    $("tDemo").style.visibility="";await tWait(1100);if(!ok())return;
+    if(!await tTouch($("lbSnd"),"sonidos",ok))return;
+    kind("snd");show(snd);await tWait(1500);if(!ok())return;
+    if(!await tTouch($("lbQ"),"buscar",ok))return;
+    for(const ch of "whoosh"){$("lbQ").value+=ch;await tWait(110);if(!ok())return;}
+    await tWait(300);if(!ok())return;show(snd.slice(0,1));await tWait(1600);if(!ok())return;
+    if(!await tTouch($("lbAdd"),null,ok))return;
+    $("tTxt").textContent="suma archivos o vincula las carpetas que quieras";tourPlace();
+    const m=tMenu($("lbAdd"),[["plus","sumar archivos","se copian a tu carpeta y se ordenan"],["folder","vincular una carpeta","queda donde está, solo se lee"]]);
+    await tWait(3200);if(!ok())return;m.remove();
+    tLoopDone(seq);await tWait(900);
   }
 }
 
 /* ---------------------------------------------------------------- opciones */
-let opts={theme:"dark",bub_top:false,bub_return:false,pin:false};
+let opts={theme:"dark",bub_top:false,bub_return:false,pin:true};
 function paintOpts(){
   document.body.classList.toggle("light",opts.theme==="light");
   $("thDark").setAttribute("aria-pressed",opts.theme!=="light");$("thLight").setAttribute("aria-pressed",opts.theme==="light");
-  $("bTop").setAttribute("aria-pressed",!!opts.bub_top);$("bBottom").setAttribute("aria-pressed",!opts.bub_top);
-  $("bRet").setAttribute("aria-pressed",!!opts.bub_return);
   const p=$("pin");p.setAttribute("aria-pressed",!!opts.pin);p.classList.toggle("on",!!opts.pin);
-  p.title=opts.pin?"fijada encima de tus ventanas (tocá para soltarla)":"fijar encima de tus ventanas";
+  p.title=opts.pin?"fijada encima de tus ventanas, también la burbuja (tocá para soltarla)":"fijar encima de tus ventanas (también la burbuja)";
 }
-async function setOpt(k,v){opts[k]=v;paintOpts();await ready();api().set_option(k,v);}
+async function setOpt(k,v){opts[k]=v;paintOpts();optSums();await ready();api().set_option(k,v);}
 $("thDark").onclick=()=>setOpt("theme","dark");
 $("thLight").onclick=()=>setOpt("theme","light");
-$("bTop").onclick=()=>setOpt("bub_top",true);
-$("bBottom").onclick=()=>setOpt("bub_top",false);
-$("bRet").onclick=()=>setOpt("bub_return",!opts.bub_return);
-$("pin").onclick=()=>{setOpt("pin",!opts.pin);toast(opts.pin?"la ventana queda encima de las demás":"la ventana ya no queda encima");};
-function showOpts(on){closePop();if(on)$("sup").hidden=true;$("optPanel").hidden=!on;$("opt").setAttribute("aria-pressed",on);}
+$("pin").onclick=()=>{setOpt("pin",!opts.pin);toast(opts.pin?"la ventana y la burbuja quedan encima de las demás":"la ventana y la burbuja ya no quedan encima");};
+/* opciones (2.1): desplegable desde el engranaje, con la app oscurecida atrás. Cada título es un acordeón:
+   abrir uno cierra el otro; el título muestra un resumen para no tener que abrirlo. */
+function showOpts(on){closePop();if(on){$("sup").hidden=true;optSums();ready().then(()=>api().lib_linked()).then(paintLinked).catch(()=>{});}$("optPanel").hidden=$("optBg").hidden=!on;$("opt").setAttribute("aria-pressed",on);}
 $("opt").onclick=()=>showOpts($("optPanel").hidden);
-$("termsLic").onclick=$("lic").onclick=async()=>{await ready();api().open_license();};
+$("optBg").onclick=()=>showOpts(false);
+function accOpen(k){document.querySelectorAll("#optPanel .acc").forEach(a=>{const on=a.dataset.k===k&&!a.classList.contains("open");
+  a.classList.toggle("open",on);a.querySelector(".acch").setAttribute("aria-expanded",on);});}
+document.querySelectorAll("#optPanel .acch").forEach(h=>h.onclick=()=>accOpen(h.parentElement.dataset.k));
+function optSums(){
+  if(!$("sumFolder"))return;
+  const nl=linked.length;$("sumFolder").textContent=(($("folder").textContent||"").split(/[\\/]/).filter(Boolean).pop()||"")+(nl?` · ${nl} vinculada${nl>1?"s":""}`:"");
+  $("sumFs").textContent=typeof sFs!=="undefined"&&sFs?"conectada":"sin conectar";
+  $("sumUpd").textContent=upd.phase==="ready"?`${upd.v} lista`:upd.v?`${upd.v} disponible`:upd.cur;
+}
+/* carpetas vinculadas: se leen donde están; vincular o quitar recarga la página (la ventana gana o pierde acceso) */
+let linked=[];
+function paintLinked(list){
+  linked=list||[];
+  $("linkList").replaceChildren(...linked.map(x=>{
+    const r=el("div","opt"),t=el("span"),name=x.path.split(/[\\/]/).filter(Boolean).pop()||x.path;r.title=x.path;
+    t.append(el("b",null,name),el("small",null,`${x.kind==="snd"?"sonidos":"música"} · ${x.ok?`${x.n} archivo${x.n===1?"":"s"}`:"no se encuentra"}`));
+    const q=el("button","lnk","quitar");q.title="deja de verse en la biblioteca; no se borra nada";
+    q.onclick=async()=>{await ready();try{sessionStorage.ytToast="carpeta quitada de la biblioteca (no se borró nada)";}catch(_){}
+      let res=null;try{res=await api().lib_unlink(x.i);}catch(_){}
+      if(res&&res.ok){paintLinked(res.linked);optSums();}};
+    r.append(t,q);return r;}));
+  optSums();
+}
+async function linkFolder(kind){
+  await ready();try{sessionStorage.ytToast="carpeta vinculada: ya aparece en tu biblioteca";}catch(_){}
+  let r=null;try{r=await api().lib_link_pick(kind);}catch(_){}
+  if(!r||!r.ok){try{delete sessionStorage.ytToast;}catch(_){}if(r)toast(r.msg||"no se pudo vincular.");return;}
+  paintLinked(r.linked);toast("carpeta vinculada: ya aparece en tu biblioteca");
+}
+$("linkAdd").onclick=()=>menu($("linkAdd"),[[null,"de música",()=>linkFolder("music")],[null,"de sonidos",()=>linkFolder("snd")]]);
+$("lic").onclick=async()=>{await ready();api().open_license();};
 $("openFolder").onclick=async()=>{await ready();api().open_folder();};
 $("statOpen").onclick=async()=>{await ready();api().open_folder("music");};
 
@@ -425,7 +594,8 @@ function menu(anchor,items){
     if(it==="-")return el("hr");
     const [ic,label,fn,o={}]=it,b=el("button","mi"+(o.red?" red":""));
     if(ic)b.innerHTML=IC[ic];
-    b.append(el("span",null,label));if(o.hint)b.append(el("small",null,o.hint));
+    if(o.sub){b.classList.add("two");const t=el("span");t.append(el("b",null,label),el("small",null,o.sub));b.append(t);}
+    else{b.append(el("span",null,label));if(o.hint)b.append(el("small",null,o.hint));}
     b.disabled=!!o.off||(!!o.dl&&busy);if(o.title)b.title=o.title;
     b.onclick=e=>{e.stopPropagation();closePop();fn();};
     return b;});
@@ -1222,7 +1392,7 @@ $("updChk").onclick=async()=>{
   if(r){if(r.banner)updHide=false;toast(r.msg||"");}paintUpd();
 };
 $("updAuto").onclick=()=>{upd.auto=upd.auto===false;paintUpd();ready().then(()=>api().set_option("upd_auto",upd.auto));};
-window.app.upd=s=>{if(s.phase&&s.phase!==upd.phase)updHide=false;upd=s;paintUpd();};
+window.app.upd=s=>{if(s.phase&&s.phase!==upd.phase)updHide=false;upd=s;paintUpd();optSums();};
 async function toBubble(){await ready();closePop();showOpts(false);await api().to_bubble();}
 $("toBub").onclick=toBubble;
 $("cDrag").innerHTML=GRIP;$("cDrag").addEventListener("pointerdown",e=>dragOut(e,"link"));

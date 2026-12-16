@@ -324,11 +324,15 @@ function lbEditForm(xs,f){
 }
 
 /* ---------------------------------------------------------------- sumar archivos tuyos */
-$("lbAdd").onclick=async()=>{
+/* sumar (2.1): archivos (se copian o mueven a tu carpeta YO-Tengo, ordenados) o vincular una carpeta (queda donde está) */
+$("lbAdd").onclick=()=>menu($("lbAdd"),[
+  ["plus","sumar archivos",lbAddFiles,{sub:"se copian a tu carpeta y se ordenan"}],
+  ["folder","vincular una carpeta",()=>linkFolder(lbKind),{sub:"queda donde está, solo se lee"}]]);
+async function lbAddFiles(){
   await ready();
   let r;try{r=await api().lib_add_pick();}catch(e){r=null;}
   if(r&&r.n)sumarAsk(r);
-};
+}
 /* soltar archivos sobre la ventana: se pasan los archivos a Windows y Python lee sus rutas */
 let dropDepth=0;
 const hasFiles=e=>e.dataTransfer&&[...(e.dataTransfer.types||[])].includes("Files");

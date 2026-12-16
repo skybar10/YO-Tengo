@@ -95,6 +95,7 @@ async function go(){
 window.app={
   clip(url){setLink(url);},
   reset(){st="idle";info=null;open=false;clearTimeout(shrinkT);bub.className="bub "+side;circ.classList.remove("hot","drag");render();},
+  hello(){circ.classList.remove("hello");void circ.offsetWidth;circ.classList.add("hello");setTimeout(()=>circ.classList.remove("hello"),1700);},
   side(d){side=d==="l"?"l":"r";bub.classList.toggle("l",side==="l");bub.classList.toggle("r",side==="r");},
   theme(t){document.body.classList.toggle("light",t==="light");},
   music(m){music=m&&m.title?m:null;render();},

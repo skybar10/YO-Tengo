@@ -27,7 +27,7 @@ import firma_publica
 import library as L
 import pgpverify
 
-VERSION = "2.0.2"
+VERSION = "2.1.0"
 AUTHOR = "Ni_cO"
 TIP_AFTER = 10                   # descargas antes del único aviso de "apoyar"
 APP_NAME = "YO-Tengo"
@@ -732,6 +732,16 @@ FS_FORM = {
              "previews and download the HQ mp3 previews to use as sound effects in my own videos. It only uses token "
              "authentication (no OAuth2). The key is stored encrypted on my computer and is not shared. The app shows "
              "each sound's license and copies the attribution for credits."),
+    # 2.1: para pegarle a tu asistente de IA (ChatGPT, Claude…) y que te guíe sin pedirte la clave
+    "prompt": ("Ayudame a conseguir una clave gratuita de Freesound para la app YO-Tengo.\n"
+               "Guiame de a un paso y esperá que te confirme antes de seguir:\n"
+               "1. Crear una cuenta gratis en freesound.org, si no tengo.\n"
+               "2. Abrir https://freesound.org/apiv2/apply y completar el formulario.\n"
+               "   En YO-Tengo hay botones para copiar el nombre y la descripción.\n"
+               "   La URL y la Callback URL quedan vacías. Aceptar los términos y enviar.\n"
+               "3. Copiar el \"Client secret / Api key\" (el largo, no el Client id)\n"
+               "   y pegarlo en YO-Tengo, en opciones → freesound.\n"
+               "No me pidas que te pase la clave: es privada y va solo en la app."),
 }
 
 
@@ -1342,14 +1352,15 @@ def app_fetch(v, progress, stop):
 # ---------------------------------------------------------------- app
 # La interfaz de cada ventana solo puede llamar estas funciones (ver harden_webview).
 MAIN_CALLS = {"info", "download", "open_folder", "choose_folder", "update", "close",
-              "to_bubble", "free_search", "free_tracks", "accept_terms", "open_license",
+              "to_bubble", "free_search", "free_tracks", "accept_terms", "open_license", "license_text",
               "link_audio", "open_source", "favs", "fav_track", "fav_album", "now_playing", "set_option",
               "open_donate", "seen_ia_note", "win_resize", "credits", "drag_out",
               "snd_search", "snd_pack", "snd_favs", "snd_fav", "fs_connect", "fs_disconnect", "fs_apply", "fs_open",
               "free_home", "snd_home", "seen_news", "open_support", "tip_take",
               "lib_list", "lib_edit", "lib_show", "lib_add_pick", "lib_add_drop", "lib_add", "lib_trash",
               "base_pick", "base_set", "base_change", "fs_clip", "fs_clip_connect", "fs_copy", "fs_register",
-              "tour_start", "tour_end", "upd_check", "upd_get", "upd_cancel", "upd_install", "upd_skip", "upd_page"}
+              "tour_start", "tour_end", "upd_check", "upd_get", "upd_cancel", "upd_install", "upd_skip", "upd_page",
+              "lib_link_pick", "lib_unlink", "lib_linked"}
 BUB_CALLS = {"info", "paste", "bub_download", "open_folder", "bub_open", "bub_inside", "bub_press", "bub_music"}
 FAV_MAX_TRACKS, FAV_MAX_ALBUMS, BATCH_MAX = 2000, 500, 1000
 SFAV_MAX = 2000
@@ -1374,7 +1385,8 @@ class Api:
         self._ia = {}            # publicaciones de Internet Archive ya consultadas: id -> temas
         self._fs = {}            # sonidos de Freesound ya vistos: id -> datos (para bajar y guardar sin volver a preguntar)
         self._shome = {}         # portada de sonidos (se guarda una hora)
-        self._from_bub = False   # la ventana se abrió desde la burbuja: al usar otra ventana, vuelve a ser burbuja
+        self._from_bub = False   # la ventana se abrió desde la burbuja (se ubica pegada a ella)
+        self._before = None      # 2.1: lugar y tamaño de la ventana antes de achicarse hasta la burbuja
         self._music = None       # lo que está sonando, para mostrarlo en la burbuja
         self._ring = None        # avance de la descarga, para el anillo de la burbuja
         self._core = None        # WebView2 de la ventana (para escuchar los archivos de la biblioteca)
@@ -1852,35 +1864,32 @@ class Api:
                 self._main.native.Invalidate()
             on_ui(self._main, black)
         try:
-            self._main.native.Deactivate += lambda s, e: threading.Thread(target=self._on_deactivate, daemon=True).start()
+            self._main.events.minimized += lambda: threading.Thread(target=self._on_minimized, daemon=True).start()
         except Exception as e:
-            log("sin aviso de foco:", e)
+            log("sin aviso de minimizar:", e)
         self._apply_pin()
         self._js(self._main, "init", self.state())
         threading.Thread(target=self._upd_boot, daemon=True).start()
 
-    def _on_deactivate(self):
-        """Si la ventana se abrió desde la burbuja y pasás a otra ventana, vuelve a ser burbuja."""
-        time.sleep(0.3)
-        if self._mode != "window" or not self._from_bub or self._quitting or not self._cfg.get("bub_return", False):
-            return
-        fg = user32.GetForegroundWindow()
-        if not fg:
-            return
-        pid = wintypes.DWORD()
-        user32.GetWindowThreadProcessId(fg, ctypes.byref(pid))
-        if pid.value == os.getpid():          # un diálogo de la app (elegir carpeta) no cuenta
-            return
-        self.to_bubble()
+    def _on_minimized(self):
+        """Minimizar (desde la barra de tareas, por ejemplo) siempre la vuelve burbuja, como el botón y Esc.
+        2.1: ya no vuelve sola a la burbuja al usar otra ventana (la opción "volver a la burbuja" no está más)."""
+        time.sleep(0.15)
+        log("minimizada; modo", self._mode)
+        hm = hwnd_of(self._main)
+        # solo si sigue minimizada: al volver de la burbuja, mostrarla también avisa "minimizada" un instante
+        if self._mode == "window" and not self._quitting and hm and user32.IsIconic(hm):
+            self.to_bubble()
 
     def state(self):
         return {"version": VERSION, "author": AUTHOR, "folder": nice(self._folder()), "glass": self._glass,
                 "fmt": self._fmt(), "lfmt": self._lfmt(), "norm": bool(self._cfg.get("norm")), "terms": self._accepted(),
                 "theme": "dark" if self._dark() else "light",
-                "bub_top": bool(self._cfg.get("bub_top")), "bub_return": bool(self._cfg.get("bub_return", False)), "pin": bool(self._cfg.get("pin")),
+                "bub_top": bool(self._cfg.get("bub_top")), "bub_return": bool(self._cfg.get("bub_return", False)), "pin": bool(self._cfg.get("pin", True)),
                 "ia_note": bool(self._cfg.get("ia_note")), "auto": bool(self._cfg.get("auto", True)),
                 "sfolder": nice(self._sfolder()), "fs": bool(self._cfg.get("fs_key")),
                 "commercial": bool(self._cfg.get("commercial", True)), "ssrc": self._ssrc(),
+                "linked": self._linked(),
                 "news": self._cfg.get("seen_ver") != VERSION, "tour_offer": self._tour_offer(), "tour_done": self._cfg.get("tour") == "done",
                 **self._base_state()}
 
@@ -2047,7 +2056,7 @@ class Api:
         """Pin prendido: la ventana queda encima de la que estés usando."""
         hm = hwnd_of(self._main)
         if hm:
-            z = HWND_TOPMOST if self._cfg.get("pin") else HWND_NOTOPMOST
+            z = HWND_TOPMOST if self._cfg.get("pin", True) else HWND_NOTOPMOST
             user32.SetWindowPos(hm, z, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)
 
     def open_donate(self):
@@ -2280,6 +2289,26 @@ class Api:
         self._cfg["terms"] = TERMS
         save_cfg(self._cfg)
         return True
+
+    def license_text(self):
+        """La licencia para leerla en la pantalla del inicio. El archivo está cortado a ~75 columnas:
+        acá se juntan los renglones de cada párrafo (la columna de la app es angosta), y quedan
+        en su renglón los títulos, los ítems con guion y cada oración que empieza un renglón."""
+        try:
+            raw = LICENSE_FILE.read_text("utf-8-sig")
+        except OSError:
+            return ""
+        out = []
+        for line in raw.splitlines():
+            t = line.strip()
+            prev = out[-1] if out else ""
+            if (t and prev and line.startswith(" ") and not t.startswith("- ")
+                    and not re.match(r"\d+\. ", prev) and not re.fullmatch(r"=+", prev)
+                    and not (prev[-1] in ".:" and t[0].isupper())):
+                out[-1] = prev + " " + t
+            else:
+                out.append(t)
+        return "\n".join(out).strip()
 
     def open_license(self):
         try:
@@ -2522,6 +2551,58 @@ class Api:
         threading.Thread(target=run, daemon=True).start()
         return True
 
+    # -- carpetas vinculadas (2.1): se ven en la biblioteca donde están; la app no escribe, mueve ni renombra nada ahí.
+    # Son las mismas "extra" que las carpetas viejas que se dejaron donde estaban.
+    LINK_MAX = 20
+
+    def _linked(self):
+        with self._lib.lock:
+            paths = [x["path"] for x in self._lib.items.values()]
+        out = []
+        for i, (p, k) in enumerate(self._lib.extra):
+            out.append({"i": i, "path": nice(p), "kind": k, "n": sum(1 for q in paths if L.inside(q, p)),
+                        "ok": os.path.isdir(p)})
+        return out
+
+    def lib_linked(self):
+        return self._linked()
+
+    def lib_link_pick(self, kind):
+        """Elegir una carpeta tuya para ver en la biblioteca sin copiarla. kind: la pestaña (música o sonidos)."""
+        b = self._base()
+        if not b or self._moving:
+            return {"ok": False, "msg": "esperá a que termine lo que se está haciendo."}
+        if len(self._lib.extra) >= self.LINK_MAX:
+            return {"ok": False, "msg": f"podés vincular hasta {self.LINK_MAX} carpetas."}
+        try:
+            r = self._main.create_file_dialog(webview.FileDialog.FOLDER, directory=str(music_dir()))
+        except Exception:
+            r = None
+        if not r:
+            return None
+        p = Path(os.path.abspath(str(r[0] if isinstance(r, (list, tuple)) else r)))
+        if not base_ok(p):
+            return {"ok": False, "msg": "esa carpeta no se puede vincular: elegí una tuya."}
+        if L.inside(p, b):
+            return {"ok": False, "msg": "esa carpeta ya es parte de tu carpeta YO-Tengo."}
+        if any(L.inside(p, q) or L.inside(q, p) for q, _ in self._lib.extra):
+            return {"ok": False, "msg": "esa carpeta ya está vinculada (o está adentro de una vinculada)."}
+        ex = [list(x) for x in self._lib.extra] + [[str(p), "snd" if kind == "snd" else "music"]]
+        self._cfg["extra"] = ex
+        save_cfg(self._cfg)
+        self._apply_roots()                   # escanea y le da acceso a la ventana (la página se recarga)
+        return {"ok": True, "path": nice(p), "linked": self._linked()}
+
+    def lib_unlink(self, i):
+        """Quitar una carpeta vinculada: deja de verse en la biblioteca. No se borra nada."""
+        if self._moving or not isinstance(i, int) or not 0 <= i < len(self._lib.extra):
+            return {"ok": False}
+        ex = [list(x) for j, x in enumerate(self._lib.extra) if j != i]
+        self._cfg["extra"] = ex
+        save_cfg(self._cfg)
+        self._apply_roots()
+        return {"ok": True, "linked": self._linked()}
+
     def lib_trash(self):
         """"Borrar originales": manda a la Papelera solo lo que se acaba de sumar copiando, y solo si la copia
         está entera en la carpeta YO-Tengo."""
@@ -2748,10 +2829,79 @@ class Api:
     # -- burbuja
     # La ventana de la burbuja tiene siempre el tamaño desplegado: lo que crece es solo el dibujo.
     # Una región de Windows limita la parte que recibe clics (cerrada: el círculo; abierta: todo).
+    def _bub_target(self, hm):
+        """Centro y diámetro (px de pantalla) del círculo donde va a aparecer la burbuja (como en _show_bubble)."""
+        s = dpi_scale(hm)
+        size = round(B_SMALL * s)
+        if self._bub_ready.is_set():
+            r = win_rect(hwnd_of(self._bub))
+            size = r.bottom - r.top or size
+        pos = self._cfg.get("bubble")
+        if pos:
+            x, y = self._snap(int(pos["x"]), int(pos["y"]), size, s, edge=False)
+        else:
+            wa = work_area(user32.MonitorFromPoint(wintypes.POINT(0, 0), 1))
+            x, y = wa.right - size + round(B_EDGE * s), wa.bottom - size + round(B_EDGE * s)
+        return x + size // 2, y + size // 2, round(B_CIRCLE * s)
+
+    def _set_min(self, w, h):
+        """Tamaño mínimo de Windows Forms (para poder achicarla hasta el círculo y después devolverlo)."""
+        def f():
+            from System.Drawing import Size
+            self._main.native.MinimumSize = Size(w, h)
+        try:
+            on_ui(self._main, f)
+        except Exception as e:
+            log("tamaño mínimo:", e)
+
+    def _shrink(self):
+        """2.1: la ventana se achica y viaja hasta donde aparece la burbuja. El contenido se apaga antes:
+        lo que viaja es solo el vidrio. Minimizada (barra de tareas) no se anima."""
+        hm = hwnd_of(self._main)
+        if not hm or user32.IsIconic(hm) or not user32.IsWindowVisible(hm):
+            return
+        anim = wintypes.BOOL(True)                                   # Windows con las animaciones apagadas: sin viaje
+        user32.SystemParametersInfoW(0x1042, 0, ctypes.byref(anim), 0)
+        if not anim.value:
+            return
+        r = win_rect(hm)
+        x0, y0, w0, h0 = r.left, r.top, r.right - r.left, r.bottom - r.top
+        try:
+            m = self._main.native.MinimumSize
+            self._before = (x0, y0, w0, h0, m.Width, m.Height)
+        except Exception:
+            self._before = (x0, y0, w0, h0, 0, 0)
+        cx, cy, d = self._bub_target(hm)
+        self._js(self._main, "shrink", True)
+        self._set_min(1, 1)
+        time.sleep(0.13)
+        dur, t0, flags = 0.32, time.monotonic(), SWP_NOZORDER | SWP_NOACTIVATE
+        while True:
+            p = min(1.0, (time.monotonic() - t0) / dur)
+            e = 1 - (1 - p) ** 3
+            w, h = round(w0 + (d - w0) * e), round(h0 + (d - h0) * e)
+            x, y = round(x0 + (cx - d / 2 - x0) * e), round(y0 + (cy - d / 2 - y0) * e)
+            user32.SetWindowPos(hm, None, x, y, w, h, flags)
+            if p >= 1:
+                break
+            time.sleep(0.012)
+
+    def _unshrink(self):
+        """Devuelve la ventana a su tamaño (antes de ubicarla junto a la burbuja) y prende el contenido."""
+        b, self._before = getattr(self, "_before", None), None
+        if b:
+            hm = hwnd_of(self._main)
+            if hm:
+                user32.SetWindowPos(hm, None, b[0], b[1], b[2], b[3], SWP_NOZORDER | SWP_NOACTIVATE)
+            if b[4] or b[5]:
+                self._set_min(b[4], b[5])
+        self._js(self._main, "shrink", False)
+
     def to_bubble(self):
         if not self._accepted() or not self._base():
             return False
         self._mode = "bubble"
+        self._shrink()
         if self._bub is None:
             bw, bh = form_size(B_WIDE, B_SMALL)
             self._bub = webview.create_window(
@@ -2764,6 +2914,7 @@ class Api:
             self._js(self._bub, "reset")
             self._sync_bubble()
             self._show_bubble()
+            self._js(self._bub, "hello")
         self._main.hide()
         if not self._watching:
             self._watching = True
@@ -2779,6 +2930,7 @@ class Api:
         self._sync_bubble()
         if self._mode == "bubble":
             self._show_bubble()
+            self._js(self._bub, "hello")
 
     def _sync_bubble(self):
         self._js(self._bub, "theme", "dark" if self._dark() else "light")
@@ -2797,7 +2949,7 @@ class Api:
             x, y = wa.right - size + round(B_EDGE * s), wa.bottom - size + round(B_EDGE * s)
         self._place(x, y)
         user32.ShowWindow(hw, 4)  # SW_SHOWNOACTIVATE
-        z = HWND_TOPMOST if self._cfg.get("bub_top") else HWND_BOTTOM
+        z = HWND_TOPMOST if self._cfg.get("pin", True) else HWND_BOTTOM      # 2.1: el pin fija también la burbuja
         user32.SetWindowPos(hw, z, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)
 
     @staticmethod
@@ -2856,6 +3008,7 @@ class Api:
 
     def to_window(self, url=None):
         self._mode = "window"
+        self._unshrink()
         if self._bub_ready.is_set():
             hb = hwnd_of(self._bub)
             self._anchor(hb)
@@ -2959,7 +3112,7 @@ class Api:
             fg = user32.GetForegroundWindow()
             on_desktop = bool(fg) and class_name(fg) in ("WorkerW", "Progman")
             flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE
-            if self._cfg.get("bub_top"):        # opción: siempre encima de las ventanas
+            if self._cfg.get("pin", True):            # pin: la burbuja también queda encima de las ventanas
                 user32.SetWindowPos(hw, HWND_TOPMOST, 0, 0, 0, 0, flags)
                 topmost = True
             elif on_desktop:
@@ -3015,7 +3168,25 @@ PYWEBVIEW_CALLS = {"pywebviewMoveWindow", "pywebviewEventHandler", "pywebviewAsy
                    "pywebviewStateUpdate", "pywebviewStateDelete"}
 
 
-def harden_webview(allowed, on_core=None, on_files=None):
+def keep_on_screen(win, x, y):
+    """Arrastrar la ventana: queda adentro del área visible del monitor donde está el mouse
+    (se puede pasar a otro monitor, pero no salirse por ningún borde). x, y en píxeles lógicos, como los da pywebview."""
+    try:
+        h = hwnd_of(win)
+        sc = dpi_scale(h)
+        r = win_rect(h)
+        w, ht = r.right - r.left, r.bottom - r.top
+        pt = wintypes.POINT()
+        user32.GetCursorPos(ctypes.byref(pt))
+        wa = work_area(user32.MonitorFromPoint(pt, 2))      # MONITOR_DEFAULTTONEAREST
+        px = min(max(int(x * sc), wa.left), wa.right - w)
+        py = min(max(int(y * sc), wa.top), wa.bottom - ht)
+        return px / sc, py / sc
+    except Exception:
+        return x, y
+
+
+def harden_webview(allowed, on_core=None, on_files=None, on_move=None):
     """Cierra el puente entre las páginas y Python (pywebview 6.2 no lo hace solo):
     - solo se aceptan mensajes de las páginas propias de la app (servidor local);
     - solo se pueden llamar los nombres exactos de la lista de cada ventana;
@@ -3030,6 +3201,11 @@ def harden_webview(allowed, on_core=None, on_files=None):
     call = edge.js_bridge_call
 
     def guarded_call(window, func_name, param, value_id):
+        if func_name == "pywebviewMoveWindow" and on_move:
+            try:
+                param = list(on_move(window, *param))
+            except Exception:
+                pass
         if func_name in PYWEBVIEW_CALLS or func_name in allowed(window):
             return call(window, func_name, param, value_id)
         log("llamada rechazada:", func_name)
@@ -3115,7 +3291,8 @@ def main():
     webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = False
     harden_webview(lambda w: MAIN_CALLS if w is api._main else BUB_CALLS if w is api._bub else set(),
                    on_core=lambda w, core: api._on_core(core) if w is api._main else None,
-                   on_files=lambda w, paths: api._dropped.extend(paths[:2000]) if w is api._main else None)
+                   on_files=lambda w, paths: api._dropped.extend(paths[:2000]) if w is api._main else None,
+                   on_move=lambda w, x, y: keep_on_screen(w, x, y) if w is api._main else (x, y))
     sc = (user32.GetDpiForSystem() or 96) / 96
     wa = work_area(user32.MonitorFromPoint(wintypes.POINT(0, 0), 1))
     size = api._cfg.get("size")
