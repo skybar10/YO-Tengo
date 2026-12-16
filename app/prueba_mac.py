@@ -5,7 +5,10 @@
     YOTENGO_PRUEBA=codigo   sin ventana: programas de ayuda, conversión, portapapeles, llavero, papelera,
                             carpetas y el servidor de la biblioteca.
     YOTENGO_PRUEBA=ventana  abre la app de verdad, saca fotos de la ventana, toca un botón, prueba que
-                            se escuche un archivo de la biblioteca y que la página no pueda irse a otro sitio.
+                            se escuche un archivo de la biblioteca (y de una carpeta vinculada), el pin
+                            puesto al abrir, que Esc minimice normal, el recorrido y que la página no
+                            pueda irse a otro sitio.
+    YOTENGO_PRUEBA=primera  como la primera vez: la bienvenida entera, con clics de mouse de verdad.
 
 YOTENGO_PRUEBA_SALIDA: carpeta donde quedan resultados.json y las fotos. Devuelve 0 si todo lo esencial anduvo."""
 import json
@@ -213,10 +216,22 @@ def prueba_codigo(r):
             a = M.Api()
             s = a.state()
             json.dumps(s)
-            return s["need_base"] and s["base_suggest"] == "Música/YO-Tengo" and not s["glass"] and s["legacy"] == [], s
+            ok = s["need_base"] and s["base_suggest"] == "Música/YO-Tengo" and not s["glass"] and s["legacy"] == [] \
+                and s["pin"] is True and M.Api.to_bubble is P.minimizar and "license_text" in P.MAC_CALLS
+            return ok, s
         finally:
             M.CFG_FILE = cfg
-    r.check("api de la ventana", api)
+    r.check("api de la ventana (pin puesto si no hay nada guardado; sin burbuja)", api)
+
+    def licencia():
+        cfg = M.CFG_FILE
+        M.CFG_FILE = tmp / "cfg2" / "config.json"
+        try:
+            t = M.Api().license_text()
+            return len(t) > 2000 and "GPL" in t, t[:200]
+        finally:
+            M.CFG_FILE = cfg
+    r.check("licencia para la pantalla del inicio", licencia)
 
     def registro():
         R = P.R
@@ -301,11 +316,18 @@ def prueba_ventana(r):
         (base / sub).mkdir(parents=True, exist_ok=True)
     wav = sine(Path(tempfile.mkdtemp()) / "s.wav", 20)
     M.convert(wav, tema, "mp3", False, types.SimpleNamespace(proc=None))
+    # 2.1: una carpeta vinculada (queda donde está; la biblioteca la sirve como su segunda carpeta)
+    vinc = Path.home() / "Music" / "Mis temas prueba"
+    vtema = vinc / "Vinculado ñandú.mp3"
+    vinc.mkdir(parents=True, exist_ok=True)
+    M.convert(wav, vtema, "mp3", False, types.SimpleNamespace(proc=None))
     M.CFG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    # sin "pin" guardado: tiene que arrancar fijada encima (como en Windows desde la 2.1.0)
     M.CFG_FILE.write_text(json.dumps({"terms": M.TERMS, "base": str(base), "ia_note": True, "tour": "done",
-                                      "seen_ver": M.VERSION, "tip_seen": True, "mac_aviso": True}), encoding="utf-8")
+                                      "seen_ver": M.VERSION, "tip_seen": True, "mac_aviso": True,
+                                      "extra": [[str(vinc), "music"]]}), encoding="utf-8")
     salida = r.salida
-    reloj = threading.Timer(150, lambda: os._exit(3))       # si algo se cuelga, la prueba no queda abierta
+    reloj = threading.Timer(240, lambda: os._exit(3))       # si algo se cuelga, la prueba no queda abierta
     reloj.daemon = True
     reloj.start()
 
@@ -323,15 +345,51 @@ def prueba_ventana(r):
 
             def escondido():
                 d = js("(()=>{const s=id=>getComputedStyle(document.getElementById(id)).display;"
+                       "const news=[...document.querySelectorAll('#news .rw')].filter(x=>getComputedStyle(x).display!=='none');"
                        "return {mac:document.documentElement.classList.contains('mac'),toBub:s('toBub'),"
+                       "toBubTit:document.getElementById('toBub').title,"
                        "grips:[...document.querySelectorAll('.grip')].every(g=>getComputedStyle(g).display==='none'),"
-                       "burbuja:getComputedStyle(document.getElementById('bTop').closest('.opt')).display,"
-                       "actualizar:getComputedStyle(document.getElementById('updChk').closest('.opt')).display,"
-                       "recorrido:TOUR.length,solid:document.body.classList.contains('solid')}})()")
-                ok = d["mac"] and d["toBub"] == "none" and d["grips"] and d["burbuja"] == "none" and d["actualizar"] == "none" \
-                    and d["recorrido"] == 5 and d["solid"]
+                       "actualizar:getComputedStyle(document.querySelector('.acc[data-k=upd]')).display,"
+                       "recorrido:TOUR.length,paso3:TOUR[2].t,pin:document.getElementById('pin').title,"
+                       "novedades:news.map(x=>x.textContent).join(' | '),"
+                       "solid:document.body.classList.contains('solid')}})()")
+                ok = d["mac"] and d["toBub"] != "none" and d["toBubTit"] == "minimizar (Esc)" and d["grips"] \
+                    and d["actualizar"] == "none" and d["recorrido"] == 5 and "arrastra" not in d["paso3"] \
+                    and "burbuja" not in d["pin"] and "burbuja" not in d["novedades"] \
+                    and "se actualiza sola" not in d["novedades"] and d["solid"]
                 return ok, d
-            r.check("se esconde lo que en Mac no está", escondido)
+            r.check("se esconde lo que en Mac no está (burbuja, actualizador, arrastrar afuera)", escondido)
+
+            def nivel():
+                from PyObjCTools import AppHelper
+                res, listo = {}, threading.Event()
+
+                def go():
+                    try:
+                        nw = api._main.native
+                        res.update(level=int(nw.level()), mini=bool(nw.isMiniaturized()),
+                                   size=(round(nw.frame().size.width), round(nw.frame().size.height)),
+                                   pos=(round(nw.frame().origin.x), round(nw.frame().origin.y)))
+                    finally:
+                        listo.set()
+                AppHelper.callAfter(go)
+                listo.wait(10)
+                return res
+
+            def pin():
+                import AppKit
+                arriba = AppKit.NSStatusWindowLevel
+                a = nivel()
+                js("document.getElementById('pin').click()")
+                time.sleep(1.2)
+                b, guardado = nivel(), json.loads(M.CFG_FILE.read_text(encoding="utf-8")).get("pin")
+                js("document.getElementById('pin').click()")
+                time.sleep(1.2)
+                c = nivel()
+                ok = a.get("level") == arriba and b.get("level") == AppKit.NSNormalWindowLevel and guardado is False \
+                    and c.get("level") == arriba and api._cfg.get("pin") is True
+                return ok, {"al abrir": a, "pin sacado": b, "guardado": guardado, "pin de nuevo": c}
+            r.check("pin puesto al abrir (encima de las demás); se saca y se vuelve a poner", pin)
 
             def boton_arriba():
                 x, y = js("(()=>{const r=document.getElementById('opt').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()")
@@ -361,20 +419,79 @@ def prueba_ventana(r):
                 return ok, {"url": abiertas[:1], "copiado": copiado[:300], "aviso escondido": visto}
             r.check("avisar un problema: copia el registro y abre github; los errores de la página se anotan", aviso_y_errores)
 
-            def escuchar():
-                x = api._lib.listing("music")
-                url = next((y.get("url") or y.get("src") for y in x if "ñandú" in json.dumps(y, ensure_ascii=False)), None) \
-                    or api._lib.host_of(tema)
+            def suena(url):
                 js("(()=>{window.__ok=null;const a=window.__a=new Audio(%s);a.oncanplaythrough=()=>{window.__ok='si:'+a.duration};"
                    "a.onerror=()=>{window.__ok='error '+(a.error&&a.error.code)};a.load();})()" % json.dumps(url))
                 t = time.monotonic()
                 while time.monotonic() - t < 15:
                     v = js("window.__ok")
                     if v:
-                        return v.startswith("si"), {"url": url, "resultado": v, "lista": len(x)}
+                        return v
                     time.sleep(0.3)
-                return False, {"url": url, "resultado": "no cargó en 15 s"}
+                return "no cargó en 15 s"
+
+            def escuchar():
+                x = api._lib.listing("music")
+                url = next((y.get("url") or y.get("src") for y in x if "Tema ñandú" in json.dumps(y, ensure_ascii=False)), None) \
+                    or api._lib.host_of(tema)
+                v = suena(url)
+                return v.startswith("si"), {"url": url, "resultado": v, "lista": len(x)}
             r.check("se escucha un archivo de la biblioteca", escuchar)
+
+            def vinculada():
+                t = time.monotonic()
+                while time.monotonic() - t < 15 and not any(L.inside(y["path"], vinc) for y in list(api._lib.items.values())):
+                    time.sleep(0.5)
+                url = api._lib.host_of(vtema)
+                v = suena(url) if url else "sin dirección"
+                quedo = vtema.is_file() and vinc.is_dir()
+                lk = api.lib_linked()
+                return bool(url) and "/1/" in url and v.startswith("si") and quedo and len(lk) == 1 and lk[0]["n"] == 1, \
+                    {"url": url, "resultado": v, "vinculadas": lk}
+            r.check("carpeta vinculada: se ve en la biblioteca y se escucha donde está", vinculada)
+
+            def minimizar():
+                antes = nivel()
+                js("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))")
+                t = time.monotonic()
+                while time.monotonic() - t < 6 and not nivel().get("mini"):
+                    time.sleep(0.3)
+                time.sleep(0.8)
+                mini = nivel()
+                pantalla(salida / "pantalla-minimizada.png")
+                api._main.restore()
+                t = time.monotonic()
+                while time.monotonic() - t < 6 and nivel().get("mini"):
+                    time.sleep(0.3)
+                time.sleep(0.8)
+                despues = nivel()
+                ok = mini.get("mini") is True and despues.get("mini") is False and api._mode == "window" \
+                    and despues.get("size") == antes.get("size") and despues.get("pos") == antes.get("pos") \
+                    and api._bub is None
+                return ok, {"antes": antes, "minimizada": mini, "de vuelta": despues, "modo": api._mode}
+            r.check("Esc minimiza al Dock como cualquier ventana (sin burbuja ni achicarse) y vuelve igual", minimizar)
+            r.check("foto: de vuelta después de minimizar", lambda: foto(api._main, salida / "1b-de-vuelta.png"))
+
+            def recorrido():
+                js("tourStart()")
+                time.sleep(1.5)
+                foto(api._main, salida / "4-recorrido-1.png")
+                for _ in range(2):
+                    js("document.getElementById('tNext').click()")
+                    time.sleep(0.6)
+                paso = js("tStep")
+                fotos = []
+                for i, s in enumerate((7, 5, 4)):          # el paso de sonidos: busca, escucha, guarda y baja
+                    time.sleep(s)
+                    p = salida / f"4-recorrido-3-{i + 1}.png"
+                    foto(api._main, p)
+                    fotos.append(p.name)
+                txt = js("document.getElementById('tTxt')?document.getElementById('tTxt').textContent:''")
+                js("document.getElementById('tSkip').click()")
+                time.sleep(1)
+                fuera = js("document.getElementById('tour').hidden")
+                return paso == 2 and fuera is True, {"paso": paso, "cartel": txt, "fotos": fotos}
+            r.check("recorrido: el paso de sonidos anda sin arrastrar afuera", recorrido)
             js("document.getElementById('libBtn').click()")
             time.sleep(2)
             r.check("foto: biblioteca", lambda: foto(api._main, salida / "3-biblioteca.png"))
@@ -422,7 +539,18 @@ def prueba_primera(r):
             r.check("la ventana carga en menos de 10 s", lambda: (api._page and seg < 10, f"{seg} s"))
             time.sleep(3)
             js = api._main.evaluate_js
-            for k in range(1, 6):
+            for k in range(1, 7):
+                # 2.1: la licencia arranca con una animación; se salta con "saltar" (un clic de verdad)
+                s = js("(()=>{const b=document.getElementById('lcSkip');if(document.getElementById('terms').hidden||!b||!b.offsetParent)"
+                       "return null;const q=b.getBoundingClientRect();return [q.left+q.width/2,q.top+q.height/2]})()")
+                if s:
+                    r.check(f"foto: bienvenida {k}, animación de la licencia", lambda: foto(api._main, salida / f"primera-{k}-animacion.png"))
+                    clic(api._main, *s)
+                    time.sleep(1.5)
+                    r.check("la animación de la licencia se salta con un clic",
+                            lambda: (js("!!document.getElementById('lcSkip').hidden") is True, s))
+                if js("!document.getElementById('whatIs').hidden"):
+                    time.sleep(5)                        # el logo animado (~4.7 s): la foto, ya armado
                 d = js("(()=>{const t=[...document.querySelectorAll('.terms')].find(x=>!x.hidden);if(!t)return null;"
                        "const b=[...t.querySelectorAll('button.main')].find(x=>x.offsetParent);if(!b)return {id:t.id};"
                        "const q=b.getBoundingClientRect();return {id:t.id,boton:b.textContent.trim(),x:q.left+q.width/2,y:q.top+q.height/2}})()")

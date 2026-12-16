@@ -7,8 +7,8 @@ y reemplaza solo lo que en Mac funciona distinto: la ventana, el portapapeles, l
 el llavero (la clave de Freesound), las carpetas y los programas de ayuda (yt-dlp, ffmpeg, deno).
 Así main.py se puede seguir cambiando para Windows y la versión de Mac lo sigue.
 
-Primera versión para Mac: sin burbuja, sin arrastrar archivos afuera de la ventana y sin
-actualizador de la app (el de Windows ofrecería el instalador de Windows).
+Versión para Mac: sin burbuja (achicar y Esc minimizan al Dock), sin arrastrar archivos afuera de
+la ventana y sin actualizador de la app (el de Windows ofrecería el instalador de Windows).
 Es una versión de prueba: anota los errores en un archivo de la Mac (registro_mac.py), que sale
 solo si la persona toca "avisar un problema" en opciones.
 Se arranca con main_mac.py; la compila mac/YoTengo-mac.spec.
@@ -509,21 +509,33 @@ def mac_js_error(self, texto):
 
 # ---------------------------------------------------------------- la ventana
 # Se agrega a la página al cargarla: esconde lo que en Mac no está (burbuja, arrastrar afuera,
-# actualizador de la app, bordes de Windows para cambiar el tamaño: en Mac se usan los del sistema).
+# actualizador de la app, bordes de Windows para cambiar el tamaño: en Mac se usan los del sistema)
+# y cambia los textos que hablan de eso (pin, recorrido, novedades).
 UI_MAC = r"""(function(){
 if(window.__ytMac)return;window.__ytMac=true;
 document.documentElement.classList.add("mac");
 var st=document.createElement("style");
-st.textContent="#toBub,.dg,#cDrag,#updBar,.grip{display:none!important}body.solid .win{border-radius:0!important}";
+st.textContent=".dg,#cDrag,#updBar,.grip,.acc[data-k=upd]{display:none!important}body.solid .win{border-radius:0!important}"+
+  ".mrow{height:auto;min-height:42px;padding:8px 12px}.mrow span{flex:1;min-width:0}.mrow b{display:block}"+
+  ".mrow small{display:block;font-size:10.5px;color:var(--mut);margin-top:2px}.mrow .acts{flex:none;display:flex;gap:10px}";
 document.head.appendChild(st);
-["bTop","bRet","updChk","updAuto"].forEach(function(id){var o=document.getElementById(id);o=o&&o.closest(".opt");
-  if(!o)return;o.style.display="none";var h=o.previousElementSibling;if(h&&h.tagName==="H3")h.style.display="none";});
+/* sin burbuja: el botón de achicar y Esc minimizan la ventana al Dock, como cualquier ventana de Mac */
+var tb=document.getElementById("toBub");
+if(tb){tb.title="minimizar (Esc)";try{tb.innerHTML=S('<path d="M6 12h12"/>')}catch(e){}}
+/* el pin: sin burbuja que fijar */
+try{var po=paintOpts;paintOpts=function(){po();var p=document.getElementById("pin");
+  if(p)p.title=opts.pin?"fijada encima de tus ventanas (tocá para soltarla)":"fijar encima de tus ventanas";};
+  document.getElementById("pin").onclick=function(){setOpt("pin",!opts.pin);
+    toast(opts.pin?"la ventana queda encima de las demás":"la ventana ya no queda encima");};
+  paintOpts();}catch(e){}
 /* soltar archivos: la ruta la da macOS a Python (ver soltar_archivos); acá no hay nada que pasar */
 window.chrome=window.chrome||{};if(!window.chrome.webview)window.chrome.webview={postMessageWithAdditionalObjects:function(){}};
-try{TOUR[3].txt="pegá el link de un video tuyo o con permiso y bajalo entero o en fragmentos.";delete TOUR[3].then;
-  TOUR.splice(5,1);var t=document.getElementById("tourAgain");t=t&&t.closest(".opt");t=t&&t.querySelector("small");
-  if(t)t.textContent=t.textContent.replace("6 pasos","5 pasos");}catch(e){}
-var n=document.querySelector("#newsTR span:not(.ic)");if(n)n.textContent="cómo escuchar, guardar y bajar, y dónde queda todo.";
+/* recorrido: en Mac no se arrastra afuera de la ventana; el paso de sonidos termina al bajar el whoosh */
+try{TOUR[2].t="busca, escucha, guarda, descarga";tDrag=function(d,n,ok){return tWait(1200).then(function(){return ok();});};}catch(e){}
+/* novedades: sin burbuja ni actualizador de la app */
+(function(){var g=document.querySelector('#news .rw [data-ic="gear"]'),d=document.querySelector('#news .rw [data-ic="down"]');
+  g=g&&g.parentNode.querySelector("div span");if(g)g.textContent="menos cosas para abrir; el pin viene puesto (la ventana queda encima de las demás) y conectar freesound es más fácil.";
+  d=d&&d.closest(".rw");if(d)d.style.display="none";})();
 /* versión de prueba: los errores de la página van al registro (queda en esta Mac) */
 var nE=0;function rep(m){if(nE++<30)try{pywebview.api.mac_js_error(String(m).slice(0,800))}catch(e){}}
 window.addEventListener("error",function(e){rep((e.message||"error")+" ("+String(e.filename||"").split("/").pop()+":"+(e.lineno||0)+")"+(e.error&&e.error.stack?"\n"+e.error.stack:""));});
@@ -531,11 +543,10 @@ window.addEventListener("unhandledrejection",function(e){var r=e.reason;rep("pro
 /* opciones: "avisar un problema" */
 var op=document.getElementById("optPanel");
 if(op&&!document.getElementById("macRep")){
-  var h=document.createElement("h3");h.textContent="versión de prueba";
-  var o=document.createElement("div");o.className="opt";
-  o.innerHTML='<span>avisar un problema<small id="macRepSt">copia el registro de errores y abre github para contarlo</small></span>'+
+  var o=document.createElement("div");o.className="orow mrow";
+  o.innerHTML='<span><b>avisar un problema</b><small id="macRepSt">versión de prueba: copia el registro de errores y abre github para contarlo</small></span>'+
     '<span class="acts"><button class="lnk" id="macLog" title="abrir el registro de errores">ver</button><button class="lnk" id="macRep">avisar</button></span>';
-  op.appendChild(h);op.appendChild(o);
+  op.appendChild(o);
   document.getElementById("macLog").onclick=function(){pywebview.api.mac_registro().then(function(ok){if(!ok)toast("todavía no hay nada anotado.");});};
   document.getElementById("macRep").onclick=function(){pywebview.api.mac_reportar().then(function(r){
     var c=r&&r.copiado,s=document.getElementById("macRepSt");
@@ -601,9 +612,19 @@ def tope(win):
 
 
 def _apply_pin(self):
-    """Pin prendido: la ventana queda encima de las otras."""
+    """Pin prendido: la ventana queda encima de las otras. Desde la 2.1.0 viene puesto (como en Windows):
+    quien nunca lo tocó lo tiene prendido; quien lo sacó lo sigue teniendo sacado."""
     if self._main is not None:
-        self._main.on_top = bool(self._cfg.get("pin"))
+        self._main.on_top = bool(self._cfg.get("pin", True))
+
+
+def minimizar(self):
+    """Lo que en Windows es pasar a burbuja (botón de achicar y Esc). En Mac no hay burbuja:
+    la ventana se minimiza al Dock, como cualquier otra, sin cambiar de tamaño ni de lugar."""
+    if self._main is None or self._quitting:
+        return False
+    self._main.minimize()
+    return True
 
 
 def lib_show(self, iid):
@@ -738,7 +759,8 @@ def _adaptar():
     A._upd_boot = lambda self: None                        # actualizador de la app: apagado en Mac
     # quien instala en Mac no tiene carpetas de la 1.8 (y mirar Descargas al abrir pediría permiso)
     A._old_dirs = lambda self: (APOYO / "sin-1.8" / "Audio", APOYO / "sin-1.8" / "Sonidos")
-    A.to_bubble = lambda self: False
+    A.to_bubble = minimizar                                # sin burbuja ni _shrink: minimiza normal
+    A._on_minimized = lambda self: None                    # (main.py lo usa para pasar a burbuja; acá no se conecta)
     A.drag_out = lambda self, kind, iid=None, key=None: False
     A.win_resize = lambda self, edge: None
     A.lib_show = lib_show
@@ -781,7 +803,7 @@ def arrancar(despues=None):
     w, h = tamano_inicial(api._cfg)
     win = webview.create_window(M.APP_NAME, url=str(M.UI / "window.html"), js_api=api, width=w, height=h,
                                 frameless=True, easy_drag=False, resizable=True, min_size=M.WIN_MIN,
-                                background_color="#0e0e10")
+                                background_color="#0e0e10", on_top=bool(api._cfg.get("pin", True)))
     api._main = win
     win.events.loaded += api._on_main_loaded
     win.events.closing += api._on_closing
