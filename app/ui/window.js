@@ -498,14 +498,14 @@ async function tLib(seq){
   const rows=[["tema de ejemplo","artista de ejemplo · 3:12"],["otro tema","otra artista · 2:47"],["whoosh de ejemplo","sonido · 0:01"]].map(([a,x])=>tDemoRow(true,a,x));
   rows.forEach(d=>d.g.classList.add("show"));
   $("tDemo").replaceChildren(...rows.map(d=>d.row));tourPlace();
-  const part=async(e,word)=>{if(!e||!ok())return ok();tFoc=[e];tourPlace();await tWait(350);if(!ok())return false;return tTouch(e,word,ok);};
+  const part=async(e,word,box)=>{if(!e||!ok())return ok();tFoc=[box||e];tourPlace();await tWait(350);if(!ok())return false;return tTouch(e,word,ok);};
   while(ok()){
     tFoc=null;
     if(!await tPreTab(ok))return;
     $("tDemo").style.visibility="";
     if(!await part($("lbMus").parentElement,"música y sonidos"))return;
     if(!await part($("lbQ"),"buscar"))return;
-    if(!await part($("lbViews").firstElementChild,"ordenar"))return;
+    if(!await part($("lbViews").firstElementChild,"ordenar",$("lbViews")))return;
     if(!await part($("lbAdd"),"sumar carpetas"))return;
     tFoc=null;tourPlace();await tWait(350);if(!ok())return;
     if(!await tTouch(rows[1].row,"todo lo tuyo",ok))return;
