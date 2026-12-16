@@ -43,7 +43,8 @@ AL USARLA
 - Si la Mac pregunta si YO-Tengo puede usar algo (una carpeta como Descargas o Documentos,
   o la red local), tocá "Permitir".
 - La ventana viene fijada encima de las demás: para soltarla, tocá el pin (arriba).
-- Para minimizarla, tocá la rayita de arriba o la tecla Esc. Vuelve tocando YO-Tengo en el Dock.
+- Para minimizarla, tocá la rayita de arriba o la tecla Esc. Vuelve tocando YO-Tengo en el Dock
+  (el ícono de la app o la ventanita que queda a la derecha del Dock).
 - En la biblioteca, "sumar" también deja vincular una carpeta tuya: se ve donde está, sin copiarla.
 - Lo que bajás queda en tu compu. La app no tiene cuentas, publicidad ni estadísticas.
 

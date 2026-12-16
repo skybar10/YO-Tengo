@@ -487,6 +487,13 @@ def prueba_ventana(r):
                     foto(api._main, p)
                     fotos.append(p.name)
                 txt = js("document.getElementById('tTxt')?document.getElementById('tTxt').textContent:''")
+                for n, esperas in ((4, (6,)), (5, (5, 6))):      # link y biblioteca: solo fotos
+                    js("document.getElementById('tNext').click()")
+                    for i, s in enumerate(esperas):
+                        time.sleep(s)
+                        p = salida / f"4-recorrido-{n}-{i + 1}.png"
+                        foto(api._main, p)
+                        fotos.append(p.name)
                 js("document.getElementById('tSkip').click()")
                 time.sleep(1)
                 fuera = js("document.getElementById('tour').hidden")
@@ -510,6 +517,61 @@ def prueba_ventana(r):
                 cocoa.js_bridge_call(api._main, "_quit", None, "prueba")
                 return api._upd == antes and not api._quitting
             r.check("la página solo llama lo permitido", puente)
+
+            def sin_errores():
+                malas = [ln for ln in P.R.ultimas(300).splitlines() if "ventana:" in ln and "prueba-js-123" not in ln]
+                return not malas, malas[-10:]
+            r.check("la página no anotó errores (bienvenida, recorrido, opciones)", sin_errores)
+
+            def dialogo():
+                """Con el pin puesto, el cuadro para elegir una carpeta tiene que quedar delante de YO-Tengo."""
+                import AppKit
+                from PyObjCTools import AppHelper
+                info = {}
+
+                def mirar():
+                    t = time.monotonic()
+                    while time.monotonic() - t < 12 and not info:
+                        ev = threading.Event()
+
+                        def go():
+                            try:
+                                m = AppKit.NSApp.modalWindow()
+                                if m is not None:
+                                    orden = [w.windowNumber() for w in AppKit.NSApp.orderedWindows()]
+                                    nw = api._main.native
+                                    info.update(panel=int(m.level()), ventana=int(nw.level()), visible=bool(m.isVisible()),
+                                                delante=(m.windowNumber() in orden and nw.windowNumber() in orden
+                                                         and orden.index(m.windowNumber()) < orden.index(nw.windowNumber())))
+                            finally:
+                                ev.set()
+                        AppHelper.callAfter(go)
+                        ev.wait(5)
+                        time.sleep(0.5)
+                    time.sleep(0.5)
+                    pantalla(salida / "pantalla-dialogo.png")
+
+                    def cerrar():
+                        m = AppKit.NSApp.modalWindow()
+                        try:
+                            if m is not None:
+                                m.cancel_(None)
+                            else:
+                                AppKit.NSApp.abortModal()
+                        except Exception as e:
+                            info["cerrar"] = str(e)
+                    AppHelper.callAfter(cerrar)
+                th = threading.Thread(target=mirar, daemon=True)
+                th.start()
+                res = api.lib_link_pick("music")             # queda esperando hasta que se cierre el cuadro
+                th.join(20)
+                time.sleep(1)
+                despues = nivel()
+                ok = info.get("delante") is True and info.get("visible") is True \
+                    and info.get("ventana") == AppKit.NSNormalWindowLevel and res is None \
+                    and despues.get("level") == AppKit.NSStatusWindowLevel
+                return ok, {"con el cuadro abierto": info, "resultado": res, "después": despues}
+            r.check("con el pin puesto, el cuadro de elegir carpeta queda delante y después vuelve a quedar fijada", dialogo)
         except Exception:
             r.check("prueba de ventana", lambda: (False, traceback.format_exc()))
         finally:
@@ -539,6 +601,14 @@ def prueba_primera(r):
             r.check("la ventana carga en menos de 10 s", lambda: (api._page and seg < 10, f"{seg} s"))
             time.sleep(3)
             js = api._main.evaluate_js
+            # La Mac de GitHub puede tener "reducir movimiento" prendido: ahí la bienvenida se ve directo al final.
+            # Para ver la animación igual, la página cree que está apagado y la licencia arranca de nuevo.
+            rm = js("matchMedia('(prefers-reduced-motion: reduce)').matches")
+            js("(()=>{const o=window.matchMedia.bind(window);window.matchMedia=q=>/reduced-motion/.test(q)?"
+               "{matches:false,media:q,onchange:null,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}}:o(q);"
+               "if(!document.getElementById('terms').hidden){licStop();licStart();}})()")
+            r.check("reducir movimiento en la Mac de prueba (solo informa)", lambda: (True, rm), esencial=False)
+            time.sleep(4)
             for k in range(1, 7):
                 # 2.1: la licencia arranca con una animación; se salta con "saltar" (un clic de verdad)
                 s = js("(()=>{const b=document.getElementById('lcSkip');if(document.getElementById('terms').hidden||!b||!b.offsetParent)"
@@ -578,6 +648,11 @@ def prueba_primera(r):
                 time.sleep(1)
                 return js("document.getElementById('macAviso').hidden") is True and api._cfg.get("mac_aviso") is True, q
             r.check("aviso del registro: aparece después de la bienvenida y se cierra con entendido", aviso)
+
+            def sin_errores():
+                malas = [ln for ln in P.R.ultimas(300).splitlines() if "ventana:" in ln and "prueba-js-123" not in ln]
+                return not malas, malas[-10:]
+            r.check("la página no anotó errores (bienvenida animada)", sin_errores)
         except Exception:
             r.check("prueba de primera vez", lambda: (False, traceback.format_exc()))
         finally:

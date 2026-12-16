@@ -618,6 +618,25 @@ def _apply_pin(self):
         self._main.on_top = bool(self._cfg.get("pin", True))
 
 
+def dialogo(api, abrir):
+    """Elegir carpeta o archivos con la ventana fijada: macOS abre ese cuadro más abajo que una ventana
+    fijada encima, y quedaría tapado por YO-Tengo. Mientras está abierto, la ventana se suelta; al cerrarlo,
+    vuelve a quedar fijada (si el pin está puesto). Las dos cosas pasan en orden en el hilo de la ventana."""
+    fijada = api._main is not None and bool(api._cfg.get("pin", True))
+    if fijada:
+        api._main.on_top = False
+    try:
+        return abrir()
+    finally:
+        if fijada:
+            api._apply_pin()
+
+
+def dialogos_delante(api, win):
+    original = win.create_file_dialog
+    win.create_file_dialog = lambda *a, **k: dialogo(api, lambda: original(*a, **k))
+
+
 def minimizar(self):
     """Lo que en Windows es pasar a burbuja (botón de achicar y Esc). En Mac no hay burbuja:
     la ventana se minimiza al Dock, como cualquier otra, sin cambiar de tamaño ni de lugar."""
@@ -805,6 +824,7 @@ def arrancar(despues=None):
                                 frameless=True, easy_drag=False, resizable=True, min_size=M.WIN_MIN,
                                 background_color="#0e0e10", on_top=bool(api._cfg.get("pin", True)))
     api._main = win
+    dialogos_delante(api, win)
     win.events.loaded += api._on_main_loaded
     win.events.closing += api._on_closing
     win.events.resized += guardar_tamano(api)
