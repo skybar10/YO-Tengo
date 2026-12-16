@@ -522,7 +522,7 @@ async function tLib(seq){
 }
 
 /* ---------------------------------------------------------------- opciones */
-let opts={theme:"dark",bub_top:false,bub_return:false,pin:false};
+let opts={theme:"dark",bub_top:false,bub_return:false,pin:true};
 function paintOpts(){
   document.body.classList.toggle("light",opts.theme==="light");
   $("thDark").setAttribute("aria-pressed",opts.theme!=="light");$("thLight").setAttribute("aria-pressed",opts.theme==="light");

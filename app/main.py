@@ -1885,7 +1885,7 @@ class Api:
         return {"version": VERSION, "author": AUTHOR, "folder": nice(self._folder()), "glass": self._glass,
                 "fmt": self._fmt(), "lfmt": self._lfmt(), "norm": bool(self._cfg.get("norm")), "terms": self._accepted(),
                 "theme": "dark" if self._dark() else "light",
-                "bub_top": bool(self._cfg.get("bub_top")), "bub_return": bool(self._cfg.get("bub_return", False)), "pin": bool(self._cfg.get("pin")),
+                "bub_top": bool(self._cfg.get("bub_top")), "bub_return": bool(self._cfg.get("bub_return", False)), "pin": bool(self._cfg.get("pin", True)),
                 "ia_note": bool(self._cfg.get("ia_note")), "auto": bool(self._cfg.get("auto", True)),
                 "sfolder": nice(self._sfolder()), "fs": bool(self._cfg.get("fs_key")),
                 "commercial": bool(self._cfg.get("commercial", True)), "ssrc": self._ssrc(),
@@ -2056,7 +2056,7 @@ class Api:
         """Pin prendido: la ventana queda encima de la que estés usando."""
         hm = hwnd_of(self._main)
         if hm:
-            z = HWND_TOPMOST if self._cfg.get("pin") else HWND_NOTOPMOST
+            z = HWND_TOPMOST if self._cfg.get("pin", True) else HWND_NOTOPMOST
             user32.SetWindowPos(hm, z, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)
 
     def open_donate(self):
@@ -2949,7 +2949,7 @@ class Api:
             x, y = wa.right - size + round(B_EDGE * s), wa.bottom - size + round(B_EDGE * s)
         self._place(x, y)
         user32.ShowWindow(hw, 4)  # SW_SHOWNOACTIVATE
-        z = HWND_TOPMOST if self._cfg.get("pin") else HWND_BOTTOM      # 2.1: el pin fija también la burbuja
+        z = HWND_TOPMOST if self._cfg.get("pin", True) else HWND_BOTTOM      # 2.1: el pin fija también la burbuja
         user32.SetWindowPos(hw, z, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)
 
     @staticmethod
@@ -3112,7 +3112,7 @@ class Api:
             fg = user32.GetForegroundWindow()
             on_desktop = bool(fg) and class_name(fg) in ("WorkerW", "Progman")
             flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE
-            if self._cfg.get("pin"):            # pin: la burbuja también queda encima de las ventanas
+            if self._cfg.get("pin", True):            # pin: la burbuja también queda encima de las ventanas
                 user32.SetWindowPos(hw, HWND_TOPMOST, 0, 0, 0, 0, flags)
                 topmost = True
             elif on_desktop:

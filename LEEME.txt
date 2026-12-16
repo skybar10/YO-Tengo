@@ -55,8 +55,8 @@ Arriba de la ventana
   Las pestañas son tres íconos: música (la nota), sonidos (la onda) y link
   (el eslabón). Al pasar el mouse aparece el nombre.
   El pin (al lado del engranaje) deja la ventana encima de las demás
-  mientras editás, y también la burbuja; tocalo otra vez para soltarla.
-  La app se acuerda.
+  mientras editás, y también la burbuja. Viene puesto: tocalo para
+  soltarla. La app se acuerda de lo que elijas.
 
 Tu biblioteca (el botón del estante, a la derecha de las pestañas)
   Todo lo que tenés, en un solo lugar: lo que bajaste y lo que sumaste.
@@ -207,7 +207,7 @@ Formato (aparece al tocar ↓ o "descargar"; recuerda lo último que elegiste)
 
 Burbuja
   El círculo de arriba de la ventana la convierte en una burbuja que vive en
-  el escritorio, debajo de tus ventanas (con el pin puesto, encima).
+  el escritorio, encima de tus ventanas (sin el pin, debajo).
   - Si está sonando música, los arcos se ponen rojos. Pasá el mouse: ves el
     tema y lo manejás (⊕, anterior, pausa, siguiente).
   - Copiá un link de un video: la burbuja se enciende en rojo. Pasá el mouse
