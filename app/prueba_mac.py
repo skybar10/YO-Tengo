@@ -351,9 +351,9 @@ def prueba_ventana(r):
                        "grips:[...document.querySelectorAll('.grip')].every(g=>getComputedStyle(g).display==='none'),"
                        "actualizar:getComputedStyle(document.querySelector('.acc[data-k=upd]')).display,"
                        "recorrido:TOUR.length,paso3:TOUR[2].t,pin:document.getElementById('pin').title,"
-                       "novedades:news.map(x=>x.textContent).join(' | '),"
+                       "novedades:news.map(x=>x.textContent).join(' | '),iconos:news.every(x=>x.querySelector('.ic svg')),"
                        "solid:document.body.classList.contains('solid')}})()")
-                ok = d["mac"] and d["toBub"] != "none" and d["toBubTit"] == "minimizar (Esc)" and d["grips"] \
+                ok = d["mac"] and d["toBub"] != "none" and d["iconos"] and d["toBubTit"] == "minimizar (Esc)" and d["grips"] \
                     and d["actualizar"] == "none" and d["recorrido"] == 5 and "arrastra" not in d["paso3"] \
                     and "burbuja" not in d["pin"] and "burbuja" not in d["novedades"] \
                     and "se actualiza sola" not in d["novedades"] and d["solid"]
@@ -481,7 +481,7 @@ def prueba_ventana(r):
                     time.sleep(0.6)
                 paso = js("tStep")
                 fotos = []
-                for i, s in enumerate((7, 5, 4)):          # el paso de sonidos: busca, escucha, guarda y baja
+                for i, s in enumerate((7, 6, 6, 6)):       # el paso de sonidos: busca, escucha, guarda y baja
                     time.sleep(s)
                     p = salida / f"4-recorrido-3-{i + 1}.png"
                     foto(api._main, p)

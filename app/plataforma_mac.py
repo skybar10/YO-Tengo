@@ -534,7 +534,7 @@ window.chrome=window.chrome||{};if(!window.chrome.webview)window.chrome.webview=
 try{TOUR[2].t="busca, escucha, guarda, descarga";tDrag=function(d,n,ok){return tWait(1200).then(function(){return ok();});};}catch(e){}
 /* novedades: sin burbuja ni actualizador de la app */
 (function(){var g=document.querySelector('#news .rw [data-ic="gear"]'),d=document.querySelector('#news .rw [data-ic="down"]');
-  g=g&&g.parentNode.querySelector("div span");if(g)g.textContent="menos cosas para abrir; el pin viene puesto (la ventana queda encima de las demás) y conectar freesound es más fácil.";
+  g=g&&g.closest(".rw");g=g&&g.querySelector(":scope>div>span");if(g)g.textContent="menos cosas para abrir; el pin viene puesto (la ventana queda encima de las demás) y conectar freesound es más fácil.";
   d=d&&d.closest(".rw");if(d)d.style.display="none";})();
 /* versión de prueba: los errores de la página van al registro (queda en esta Mac) */
 var nE=0;function rep(m){if(nE++<30)try{pywebview.api.mac_js_error(String(m).slice(0,800))}catch(e){}}
