@@ -246,11 +246,12 @@ const HAND=`<svg viewBox="0 0 24 24" fill="#fff" stroke="#111" stroke-width="1.5
 const TOUR=[
   {t:"tres pestañas",tab:"free",at:()=>[$("tabFree").parentElement],run:tTabs},
   {t:"escucha, guarda, descarga y más",tab:"free",demo:()=>$("list"),run:tTrack},
-  {t:"busca, escucha, guarda, descarga",tab:"snd",pre:"tabSnd",word:"sonidos",demo:()=>$("slist"),at:()=>[$("sq").parentElement],run:tSnd},
-  {t:"tu biblioteca",tab:"lib",pre:"libBtn",word:"biblioteca",demo:()=>$("llist"),run:tLib},
-  {t:"pega un link y descarga",tab:"link",pre:"tabLink",word:"link",demo:()=>$("card"),at:()=>[$("url").parentElement],run:tLink}
+  {t:"busca, escucha, guarda, descarga, arrastra",tab:"snd",pre:"tabSnd",word:"sonidos",demo:()=>$("slist"),at:()=>[$("sq").parentElement],run:tSnd},
+  {t:"pega un link y descarga",tab:"link",pre:"tabLink",word:"link",demo:()=>$("card"),at:()=>[$("url").parentElement],run:tLink},
+  {t:"todos tus archivos en un solo lugar",tab:"lib",pre:"libBtn",word:"biblioteca",demo:()=>$("llist"),run:tLib}
 ];
-let touring=false,tStep=0,tSeq=0,tTimers=[],tResize=0,tLit=new Set(),tKeep=null,tAC=null,tPre=false;
+/* tPre: el marco va a la pestaña; tFoc: el marco va a otra cosa (la biblioteca se recorre parte por parte) */
+let touring=false,tStep=0,tSeq=0,tTimers=[],tResize=0,tLit=new Set(),tKeep=null,tAC=null,tPre=false,tFoc=null;
 $("tHand").innerHTML=HAND;
 const tWait=ms=>new Promise(r=>tTimers.push(setTimeout(r,ms)));
 /* el sonido se prepara con el clic que abre el recorrido (sin un clic, el navegador no deja sonar nada) */
@@ -275,7 +276,7 @@ function tourRun(){
   touring=true;tStep=0;flow();$("tour").hidden=false;tourShow();
 }
 function tourStop(){
-  tSeq++;tTimers.forEach(clearTimeout);tTimers=[];tPre=false;
+  tSeq++;tTimers.forEach(clearTimeout);tTimers=[];tPre=false;tFoc=null;
   const h=$("tHand");h.hidden=true;h.classList.remove("tap","slow");
   $("tDemo").hidden=true;$("tDemo").replaceChildren();$("tDemo").style.visibility="";
   document.querySelectorAll(".tghost,.tglobo,.tmenu,.ted,.tdl").forEach(g=>g.remove());
@@ -304,7 +305,8 @@ function tourPlace(){
   if(s.demo&&!tPre){const L=tRect(s.demo()),d=$("tDemo");
     d.style.left=(L.l+2)+"px";d.style.width=Math.max(200,L.w-4)+"px";d.style.top=(L.t+(s.tab==="link"?0:4))+"px";
     d.style.minHeight="";}
-  const rs=(tPre?[$(s.pre)]:[...(s.at?s.at():[]),...(s.demo?[$("tDemo")]:[])]).filter(Boolean).map(tRect).filter(r=>r.w);
+  $("tDemo").classList.toggle("dim",!!tFoc);    // el ejemplo está arriba del oscurecido: si no es lo marcado, se oscurece igual
+  const rs=(tPre?[$(s.pre)]:tFoc?tFoc:[...(s.at?s.at():[]),...(s.demo?[$("tDemo")]:[])]).filter(Boolean).map(tRect).filter(r=>r.w);
   if(!rs.length)return;
   const pad=5,u={l:Math.min(...rs.map(r=>r.l))-pad,t:Math.min(...rs.map(r=>r.t))-pad,r:Math.max(...rs.map(r=>r.r))+pad,b:Math.max(...rs.map(r=>r.b))+pad};
   const sp=$("tSpot");sp.style.left=u.l+"px";sp.style.top=u.t+"px";sp.style.width=(u.r-u.l)+"px";sp.style.height=(u.b-u.t)+"px";
@@ -417,12 +419,37 @@ async function tPreTab(ok){
   if(!await tTouch($(s.pre),s.word,ok))return false;
   tGoTab(s.tab);tPre=false;tourPlace();await tWait(500);return ok();
 }
-/* paso 3: sonidos. toca la pestaña, busca "whoosh", lo escucha (suena de verdad, generado acá), lo guarda y lo baja */
+/* agarra el archivo de los puntitos y lo lleva afuera, a "tu editor" (entra desde el borde derecho, como una ventana
+   de al lado, debajo del cartelito y de lo marcado: lo que esté más abajo) */
+async function tDrag(d,name,ok){
+  const h=$("tHand");
+  tHandTo(d.g);await tWait(650);if(!ok())return false;
+  h.classList.add("tap");tGlobo("arrastrar",d.g);
+  const gr=tRect(d.g),gh=el("div","tghost",name);
+  gh.style.left=(gr.l+6)+"px";gh.style.top=(gr.t+4)+"px";$("tour").insertBefore(gh,h);
+  const ed=el("div","ted"),lane=el("div","tlane"),vid=el("div","tlane v");
+  ed.append(el("small",null,"tu editor"),vid,lane);vid.append(el("i"));
+  /* el cartelito y el marco pueden estar moviéndose: se usa su lugar final */
+  const bx=$("tBox"),sp=$("tSpot"),bb=Math.max(parseFloat(bx.style.top)+bx.offsetHeight,parseFloat(sp.style.top)+parseFloat(sp.style.height));
+  ed.style.top=Math.min(bb+12,$("tour").clientHeight-110)+"px";
+  $("tour").insertBefore(ed,gh);
+  await tWait(60);if(!ok())return false;ed.classList.add("show");await tWait(500);if(!ok())return false;
+  const ln=tRect(lane),tx=ln.l+ln.w*.12,ty=ln.t+2;
+  gh.style.left=tx+"px";gh.style.top=ty+"px";
+  h.classList.add("slow");h.style.left=(tx-4)+"px";h.style.top=(ty+4)+"px";
+  await tWait(950);if(!ok())return false;
+  h.classList.remove("tap");gh.remove();lane.append(el("div","tclip",name));tGlobo("soltar",lane);
+  await tWait(1700);if(!ok())return false;
+  ed.classList.remove("show");await tWait(450);if(!ok())return false;ed.remove();
+  return true;
+}
+/* paso 3: sonidos. toca la pestaña, busca "whoosh", lo escucha (suena de verdad, generado acá), lo guarda, lo baja
+   y lo arrastra a "tu editor" */
 async function tSnd(seq){
   const ok=()=>seq===tSeq,sub="sonido de ejemplo · 0:01",d=tDemoRow(false,"whoosh de ejemplo",sub),sq=$("sq");
   $("tDemo").replaceChildren(d.row);tourPlace();
   while(ok()){
-    tReset(d,sub);sq.value="";
+    tReset(d,sub);sq.value="";d.g.remove();d.g.classList.remove("show");$("tHand").classList.remove("tap");
     if(!await tPreTab(ok))return;
     if(!await tTouch(sq,null,ok))return;
     for(const ch of "whoosh"){sq.value+=ch;await tWait(95);if(!ok())return;}
@@ -435,42 +462,13 @@ async function tSnd(seq){
     icon(d.fav,"added");d.fav.classList.add("on");await tWait(600);if(!ok())return;
     if(!await tTouch(d.get,"descargar",ok))return;
     if(!await tFill(d,ok,"bajando","listo, en tu carpeta de sonidos"))return;
-    tLoopDone(seq);await tWait(1500);
-  }
-}
-/* paso 4: biblioteca. toca el estante; agarra el tema y lo lleva afuera, a "tu editor" (entra desde el borde, debajo del cartelito) */
-async function tLib(seq){
-  const ok=()=>seq===tSeq,d=tDemoRow(true,"tema de ejemplo","artista de ejemplo · 3:12"),h=$("tHand");
-  $("tDemo").replaceChildren(d.row);tourPlace();
-  while(ok()){
-    d.g.classList.remove("show");h.classList.remove("tap");
-    if(!await tPreTab(ok))return;
-    $("tDemo").style.visibility="";await tWait(300);if(!ok())return;
-    tHandTo(d.b);await tWait(600);if(!ok())return;
-    d.g.classList.add("show");await tWait(300);if(!ok())return;
-    tHandTo(d.g);await tWait(650);if(!ok())return;
-    h.classList.add("tap");tGlobo("arrastrar",d.g);
-    const gr=tRect(d.g),gh=el("div","tghost","tema de ejemplo.mp3");
-    gh.style.left=(gr.l+6)+"px";gh.style.top=(gr.t+4)+"px";$("tour").insertBefore(gh,h);
-    /* la ventana del editor entra desde la derecha, como si estuviera al lado */
-    const ed=el("div","ted"),lane=el("div","tlane"),vid=el("div","tlane v");
-    ed.append(el("small",null,"tu editor"),vid,lane);vid.append(el("i"));
-    /* va debajo del cartelito y de lo marcado, lo que esté más abajo (pueden estar moviéndose: se usa su lugar final) */
-    const bx=$("tBox"),sp=$("tSpot"),bb=Math.max(parseFloat(bx.style.top)+bx.offsetHeight,parseFloat(sp.style.top)+parseFloat(sp.style.height));
-    ed.style.top=Math.min(bb+12,$("tour").clientHeight-110)+"px";
-    $("tour").insertBefore(ed,gh);
-    await tWait(60);if(!ok())return;ed.classList.add("show");await tWait(500);if(!ok())return;
-    const ln=tRect(lane),tx=ln.l+ln.w*.12,ty=ln.t+2;
-    gh.style.left=tx+"px";gh.style.top=ty+"px";
-    h.classList.add("slow");h.style.left=(tx-4)+"px";h.style.top=(ty+4)+"px";
-    await tWait(950);if(!ok())return;
-    h.classList.remove("tap");gh.remove();lane.append(el("div","tclip","tema de ejemplo.mp3"));tGlobo("soltar",lane);
-    await tWait(1700);if(!ok())return;
-    ed.classList.remove("show");await tWait(450);if(!ok())return;ed.remove();
+    /* ya bajado: aparecen los puntitos para arrastrarlo */
+    d.row.insertBefore(d.g,d.pl);await tWait(30);if(!ok())return;d.g.classList.add("show");await tWait(500);if(!ok())return;
+    if(!await tDrag(d,"whoosh de ejemplo.wav",ok))return;
     tLoopDone(seq);await tWait(500);
   }
 }
-/* paso 5: link. toca la pestaña, pega un link de ejemplo y lo baja */
+/* paso 4: link. toca la pestaña, pega un link de ejemplo y lo baja */
 async function tLink(seq){
   const ok=()=>seq===tSeq,url=$("url"),sub="video de ejemplo · 2:40";
   const c=el("div","it tcard"),fill=el("span","fill"),tx=el("div","tx"),b=el("div","b",sub),get=el("span","get");
@@ -492,6 +490,26 @@ async function tLink(seq){
     if(!await tTouch(dl,"descargar",ok))return;
     if(!await tFill(d,ok,"bajando","listo, en tu carpeta link"))return;
     tLoopDone(seq);await tWait(1600);
+  }
+}
+/* paso 5: biblioteca, al final. toca el estante y recorre cada parte; el marco sigue lo que toca */
+async function tLib(seq){
+  const ok=()=>seq===tSeq;
+  const rows=[["tema de ejemplo","artista de ejemplo · 3:12"],["otro tema","otra artista · 2:47"],["whoosh de ejemplo","sonido · 0:01"]].map(([a,x])=>tDemoRow(true,a,x));
+  rows.forEach(d=>d.g.classList.add("show"));
+  $("tDemo").replaceChildren(...rows.map(d=>d.row));tourPlace();
+  const part=async(e,word)=>{if(!e||!ok())return ok();tFoc=[e];tourPlace();await tWait(350);if(!ok())return false;return tTouch(e,word,ok);};
+  while(ok()){
+    tFoc=null;
+    if(!await tPreTab(ok))return;
+    $("tDemo").style.visibility="";
+    if(!await part($("lbMus").parentElement,"música y sonidos"))return;
+    if(!await part($("lbQ"),"buscar"))return;
+    if(!await part($("lbViews").firstElementChild,"ordenar"))return;
+    if(!await part($("lbAdd"),"sumar carpetas"))return;
+    tFoc=null;tourPlace();await tWait(350);if(!ok())return;
+    if(!await tTouch(rows[1].row,"todo lo tuyo",ok))return;
+    tLoopDone(seq);await tWait(1400);
   }
 }
 

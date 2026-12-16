@@ -24,8 +24,9 @@ Recorrido (1 minuto)
   Cinco pasos sobre la ventana, sin textos largos: un cursor toca y un
   globito dice qué hace. Las pestañas; un tema (escuchar, guardar,
   descargar y ⋯); sonidos (toca la pestaña, busca un whoosh, lo escucha,
-  lo guarda y lo baja); tu biblioteca (toca el estante, agarra un tema y
-  lo suelta en tu editor); y link (toca la pestaña, pega un link y baja).
+  lo guarda, lo baja y lo arrastra a tu editor); link (toca la pestaña,
+  pega un link y baja); y tu biblioteca, todos tus archivos en un solo
+  lugar (música y sonidos, sumar carpetas, buscar, ordenar y tu lista).
   Cada paso se repite hasta que tocás "siguiente", que se ilumina después
   de la primera vuelta. Todo es una simulación con ejemplos: no busca, no
   baja nada ni crea archivos (el whoosh se genera en la app).

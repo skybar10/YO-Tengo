@@ -13,13 +13,13 @@
     --btn2:rgba(255,255,255,.12);--red:#ff3b30;--redSoft:rgba(255,59,48,.2);color-scheme:dark;
     --sel:rgba(255,255,255,.16);--hover:rgba(255,255,255,.1);--focus:rgba(255,255,255,.4);--track:rgba(255,255,255,.22);
     --main:#f2f2f2;--mainHi:#fff;--mainInk:#111;--pbar:rgba(0,0,0,.3);--overlay:rgba(10,10,12,.96);--toast:rgba(20,20,22,.96);
-    --panel:rgba(14,14,17,.95);--handle:#fff;--solid:rgba(18,18,21,.97);--pop:rgba(22,22,25,.98)}
+    --panel:rgba(14,14,17,.95);--handle:#fff;--solid:rgba(18,18,21,.97);--pop:rgba(22,22,25,.98);--opq:#141417}
   /* tema claro: al 78 % */
   body.light{--glass:rgba(248,248,250,.78);--hl:rgba(255,255,255,.4);--edge:rgba(255,255,255,.7);--inner:rgba(255,255,255,.8);
     --ink:#141416;--mut:#55555c;--ic:#3a3a40;--field:rgba(255,255,255,.5);--fieldb:rgba(0,0,0,.13);--inbg:rgba(255,255,255,.78);--inb:rgba(0,0,0,.2);--btn2:rgba(0,0,0,.06);
     --red:#e0261b;--redSoft:rgba(224,38,27,.16);color-scheme:light;--sel:rgba(0,0,0,.08);--hover:rgba(0,0,0,.06);
     --focus:rgba(0,0,0,.35);--track:rgba(0,0,0,.18);--main:#141416;--mainHi:#000;--mainInk:#fff;--pbar:rgba(255,255,255,.55);
-    --overlay:rgba(246,246,249,.97);--toast:rgba(250,250,252,.97);--panel:rgba(246,246,249,.97);--handle:#141416;--solid:rgba(246,246,248,.98);--pop:rgba(252,252,253,.99)}
+    --overlay:rgba(246,246,249,.97);--toast:rgba(250,250,252,.97);--panel:rgba(246,246,249,.97);--handle:#141416;--solid:rgba(246,246,248,.98);--pop:rgba(252,252,253,.99);--opq:#f6f6f8}
   html,body{margin:0;height:100%;background:transparent;overflow:hidden}
   body{font-family:"Geist Mono",ui-monospace,Consolas,monospace;color:var(--ink);user-select:none;-webkit-user-select:none}
   button,input{font:inherit;color:inherit}
@@ -524,7 +524,7 @@
   .terms .wtxs p.wtx{font-size:13px;line-height:1.5}.terms .wtxs p.wtx2{font-size:11px;color:var(--mut);line-height:1.5}
   .tour{position:absolute;inset:0;z-index:10;border-radius:inherit;overflow:hidden}
   /* el fondo se oscurece en los dos temas: el borde blanco marca lo que se explica */
-  .tsp{position:absolute;border-radius:12px;box-shadow:0 0 0 1.5px #fff,0 0 0 2400px rgba(6,6,8,.66);pointer-events:none;transition:left .35s,top .35s,width .35s,height .35s}
+  .tsp{position:absolute;border-radius:12px;box-shadow:0 0 0 1.5px #fff,0 0 0 2400px rgba(6,6,8,.74);pointer-events:none;transition:left .35s,top .35s,width .35s,height .35s}
   /* el cartelito es blanco con letra negra en los dos temas (como los globitos): se lee sobre el fondo oscurecido */
   .tbx{position:absolute;left:12px;right:12px;max-width:380px;margin:0 auto;background:#fff;color:#111;border:0;border-radius:14px;padding:12px 12px 10px 14px;
     box-shadow:0 14px 30px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:10px;transition:top .35s;z-index:2}
@@ -539,11 +539,13 @@
   .tnav svg{width:16px;height:16px}.tnav:hover:not(:disabled){background:rgba(0,0,0,.07)}.tnav:disabled{opacity:.3;cursor:default}
   .tnext{height:30px;padding:0 10px 0 12px;display:flex;align-items:center;border-radius:10px;border:0;background:#111;color:#fff;font-size:11px;font-weight:600;cursor:pointer}
   .tnext:hover{background:#333}
-  .tdemo{position:absolute;background:var(--solid);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:10px}
+  /* 2.1: lo que dibuja el recorrido es sólido (opq): no deja ver lo de atrás, se vea o no el vidrio */
+  .tdemo{position:absolute;background:var(--opq);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:10px}
+  .tdemo.dim::after{content:"";position:absolute;inset:0;border-radius:inherit;background:rgba(6,6,8,.74);transition:opacity .35s}
   .tdemo button{pointer-events:none}
   .tdemo .it{background:var(--field)}
   /* 2.1 · recorrido: la ventana de "tu editor" entra desde el borde derecho, como si estuviera al lado */
-  .ted{position:absolute;right:-1px;width:66%;z-index:1;pointer-events:none;background:var(--solid);border:1px solid var(--fieldb);border-right:0;border-radius:12px 0 0 12px;padding:8px 10px 10px;
+  .ted{position:absolute;right:-1px;width:66%;z-index:1;pointer-events:none;background:var(--opq);border:1px solid var(--fieldb);border-right:0;border-radius:12px 0 0 12px;padding:8px 10px 10px;
     display:flex;flex-direction:column;gap:6px;box-shadow:-10px 12px 30px rgba(0,0,0,.45);transform:translateX(104%);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
   .ted.show{transform:none}
   .ted>small{font-size:9.5px;color:var(--mut);flex:none}
@@ -561,7 +563,7 @@
   .tglobo.dn{transform:translate(-50%,0)}.tglobo.dn::after{bottom:auto;top:-4px}
   .tglobo.out{opacity:0}
   @keyframes globoIn{from{opacity:0;scale:.6}to{opacity:1;scale:1}}
-  .tmenu{z-index:1;pointer-events:none}
+  .tmenu{z-index:1;pointer-events:none;background:var(--opq)}
   #tTxt{font-size:13px;font-weight:600}
   .tnext{opacity:.5;transition:opacity .3s,box-shadow .3s}
   .tnext.lit{opacity:1;box-shadow:0 0 0 3px var(--redSoft)}
