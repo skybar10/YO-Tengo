@@ -1386,6 +1386,7 @@ class Api:
         self._fs = {}            # sonidos de Freesound ya vistos: id -> datos (para bajar y guardar sin volver a preguntar)
         self._shome = {}         # portada de sonidos (se guarda una hora)
         self._from_bub = False   # la ventana se abrió desde la burbuja (se ubica pegada a ella)
+        self._before = None      # 2.1: lugar y tamaño de la ventana antes de achicarse hasta la burbuja
         self._music = None       # lo que está sonando, para mostrarlo en la burbuja
         self._ring = None        # avance de la descarga, para el anillo de la burbuja
         self._core = None        # WebView2 de la ventana (para escuchar los archivos de la biblioteca)
@@ -2828,10 +2829,79 @@ class Api:
     # -- burbuja
     # La ventana de la burbuja tiene siempre el tamaño desplegado: lo que crece es solo el dibujo.
     # Una región de Windows limita la parte que recibe clics (cerrada: el círculo; abierta: todo).
+    def _bub_target(self, hm):
+        """Centro y diámetro (px de pantalla) del círculo donde va a aparecer la burbuja (como en _show_bubble)."""
+        s = dpi_scale(hm)
+        size = round(B_SMALL * s)
+        if self._bub_ready.is_set():
+            r = win_rect(hwnd_of(self._bub))
+            size = r.bottom - r.top or size
+        pos = self._cfg.get("bubble")
+        if pos:
+            x, y = self._snap(int(pos["x"]), int(pos["y"]), size, s, edge=False)
+        else:
+            wa = work_area(user32.MonitorFromPoint(wintypes.POINT(0, 0), 1))
+            x, y = wa.right - size + round(B_EDGE * s), wa.bottom - size + round(B_EDGE * s)
+        return x + size // 2, y + size // 2, round(B_CIRCLE * s)
+
+    def _set_min(self, w, h):
+        """Tamaño mínimo de Windows Forms (para poder achicarla hasta el círculo y después devolverlo)."""
+        def f():
+            from System.Drawing import Size
+            self._main.native.MinimumSize = Size(w, h)
+        try:
+            on_ui(self._main, f)
+        except Exception as e:
+            log("tamaño mínimo:", e)
+
+    def _shrink(self):
+        """2.1: la ventana se achica y viaja hasta donde aparece la burbuja. El contenido se apaga antes:
+        lo que viaja es solo el vidrio. Minimizada (barra de tareas) no se anima."""
+        hm = hwnd_of(self._main)
+        if not hm or user32.IsIconic(hm) or not user32.IsWindowVisible(hm):
+            return
+        anim = wintypes.BOOL(True)                                   # Windows con las animaciones apagadas: sin viaje
+        user32.SystemParametersInfoW(0x1042, 0, ctypes.byref(anim), 0)
+        if not anim.value:
+            return
+        r = win_rect(hm)
+        x0, y0, w0, h0 = r.left, r.top, r.right - r.left, r.bottom - r.top
+        try:
+            m = self._main.native.MinimumSize
+            self._before = (x0, y0, w0, h0, m.Width, m.Height)
+        except Exception:
+            self._before = (x0, y0, w0, h0, 0, 0)
+        cx, cy, d = self._bub_target(hm)
+        self._js(self._main, "shrink", True)
+        self._set_min(1, 1)
+        time.sleep(0.13)
+        dur, t0, flags = 0.32, time.monotonic(), SWP_NOZORDER | SWP_NOACTIVATE
+        while True:
+            p = min(1.0, (time.monotonic() - t0) / dur)
+            e = 1 - (1 - p) ** 3
+            w, h = round(w0 + (d - w0) * e), round(h0 + (d - h0) * e)
+            x, y = round(x0 + (cx - d / 2 - x0) * e), round(y0 + (cy - d / 2 - y0) * e)
+            user32.SetWindowPos(hm, None, x, y, w, h, flags)
+            if p >= 1:
+                break
+            time.sleep(0.012)
+
+    def _unshrink(self):
+        """Devuelve la ventana a su tamaño (antes de ubicarla junto a la burbuja) y prende el contenido."""
+        b, self._before = getattr(self, "_before", None), None
+        if b:
+            hm = hwnd_of(self._main)
+            if hm:
+                user32.SetWindowPos(hm, None, b[0], b[1], b[2], b[3], SWP_NOZORDER | SWP_NOACTIVATE)
+            if b[4] or b[5]:
+                self._set_min(b[4], b[5])
+        self._js(self._main, "shrink", False)
+
     def to_bubble(self):
         if not self._accepted() or not self._base():
             return False
         self._mode = "bubble"
+        self._shrink()
         if self._bub is None:
             bw, bh = form_size(B_WIDE, B_SMALL)
             self._bub = webview.create_window(
@@ -2844,6 +2914,7 @@ class Api:
             self._js(self._bub, "reset")
             self._sync_bubble()
             self._show_bubble()
+            self._js(self._bub, "hello")
         self._main.hide()
         if not self._watching:
             self._watching = True
@@ -2859,6 +2930,7 @@ class Api:
         self._sync_bubble()
         if self._mode == "bubble":
             self._show_bubble()
+            self._js(self._bub, "hello")
 
     def _sync_bubble(self):
         self._js(self._bub, "theme", "dark" if self._dark() else "light")
@@ -2936,6 +3008,7 @@ class Api:
 
     def to_window(self, url=None):
         self._mode = "window"
+        self._unshrink()
         if self._bub_ready.is_set():
             hb = hwnd_of(self._bub)
             self._anchor(hb)

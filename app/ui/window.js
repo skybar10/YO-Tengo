@@ -126,6 +126,7 @@ window.app={
     if(cmd==="prev")$("pPrev").click();
     if(cmd==="fav"&&now&&!cur().lib)favTrack(cur());
   },
+  shrink(on){document.body.classList.toggle("shrink",!!on);},
   load(url){if(busy)return;showTab("link");$("url").value=url;onUrlInput();buscar();},
   ev([name,d]){
     if(name==="done")tipSoon();
@@ -248,10 +249,10 @@ const TOUR=[
   {t:"escucha, guarda, descarga y más",tab:"free",demo:()=>$("list"),run:tTrack},
   {t:"busca, escucha, guarda, descarga, arrastra",tab:"snd",pre:"tabSnd",word:"sonidos",demo:()=>$("slist"),at:()=>[$("sq").parentElement],run:tSnd},
   {t:"pega un link y descarga",tab:"link",pre:"tabLink",word:"link",demo:()=>$("card"),at:()=>[$("url").parentElement],run:tLink},
-  {t:"todos tus archivos en un solo lugar",tab:"lib",pre:"libBtn",word:"biblioteca",demo:()=>$("llist"),run:tLib}
+  {t:"todos tus archivos en un solo lugar",tab:"lib",pre:"libBtn",word:"biblioteca",demo:()=>$("llist"),at:()=>[$("lbMus").closest(".row"),$("lbQ"),$("lbViews")],run:tLib}
 ];
-/* tPre: el marco va a la pestaña; tFoc: el marco va a otra cosa (la biblioteca se recorre parte por parte) */
-let touring=false,tStep=0,tSeq=0,tTimers=[],tResize=0,tLit=new Set(),tKeep=null,tAC=null,tPre=false,tFoc=null;
+/* tPre: mientras el cursor va a la pestaña, el marco abarca solo la pestaña */
+let touring=false,tStep=0,tSeq=0,tTimers=[],tResize=0,tLit=new Set(),tKeep=null,tAC=null,tPre=false;
 $("tHand").innerHTML=HAND;
 const tWait=ms=>new Promise(r=>tTimers.push(setTimeout(r,ms)));
 /* el sonido se prepara con el clic que abre el recorrido (sin un clic, el navegador no deja sonar nada) */
@@ -272,15 +273,16 @@ async function tourStart(){tAudio();await ready();api().tour_start();tourRun();}
 function tourRun(){
   closePop();showOpts(false);$("sup").hidden=true;
   document.querySelectorAll("audio").forEach(a=>{if(!a.paused)a.pause();});
-  tKeep={sq:$("sq").value,url:$("url").value};tLit=new Set();
+  tKeep={sq:$("sq").value,url:$("url").value,lbq:$("lbQ").value};tLit=new Set();
   touring=true;tStep=0;flow();$("tour").hidden=false;tourShow();
 }
 function tourStop(){
-  tSeq++;tTimers.forEach(clearTimeout);tTimers=[];tPre=false;tFoc=null;
+  tSeq++;tTimers.forEach(clearTimeout);tTimers=[];tPre=false;
   const h=$("tHand");h.hidden=true;h.classList.remove("tap","slow");
   $("tDemo").hidden=true;$("tDemo").replaceChildren();$("tDemo").style.visibility="";
   document.querySelectorAll(".tghost,.tglobo,.tmenu,.ted,.tdl").forEach(g=>g.remove());
-  if(tKeep){$("sq").value=tKeep.sq;$("url").value=tKeep.url;}
+  if(tKeep){$("sq").value=tKeep.sq;$("url").value=tKeep.url;$("lbQ").value=tKeep.lbq;}
+  if(window.paintLbKind)paintLbKind();$("llist").style.visibility="";
 }
 function tourShow(){
   tourStop();
@@ -305,8 +307,7 @@ function tourPlace(){
   if(s.demo&&!tPre){const L=tRect(s.demo()),d=$("tDemo");
     d.style.left=(L.l+2)+"px";d.style.width=Math.max(200,L.w-4)+"px";d.style.top=(L.t+(s.tab==="link"?0:4))+"px";
     d.style.minHeight="";}
-  $("tDemo").classList.toggle("dim",!!tFoc);    // el ejemplo está arriba del oscurecido: si no es lo marcado, se oscurece igual
-  const rs=(tPre?[$(s.pre)]:tFoc?tFoc:[...(s.at?s.at():[]),...(s.demo?[$("tDemo")]:[])]).filter(Boolean).map(tRect).filter(r=>r.w);
+  const rs=(tPre?[$(s.pre)]:[...(s.at?s.at():[]),...(s.demo?[$("tDemo")]:[])]).filter(Boolean).map(tRect).filter(r=>r.w);
   if(!rs.length)return;
   const pad=5,u={l:Math.min(...rs.map(r=>r.l))-pad,t:Math.min(...rs.map(r=>r.t))-pad,r:Math.max(...rs.map(r=>r.r))+pad,b:Math.max(...rs.map(r=>r.b))+pad};
   const sp=$("tSpot");sp.style.left=u.l+"px";sp.style.top=u.t+"px";sp.style.width=(u.r-u.l)+"px";sp.style.height=(u.b-u.t)+"px";
@@ -403,7 +404,8 @@ async function tTrack(seq){
 /* el menú de ⋯, igual al de verdad (solo dibujo) */
 function tMenu(anchor,items){
   const m=el("div","pop tmenu");
-  items.forEach(([ic,label])=>{const b=el("div","mi");b.innerHTML=IC[ic];b.append(el("span",null,label));m.append(b);});
+  items.forEach(([ic,label,sub])=>{const b=el("div","mi");b.innerHTML=IC[ic];
+    if(sub){b.classList.add("two");const t=el("span");t.append(el("b",null,label),el("small",null,sub));b.append(t);}else b.append(el("span",null,label));m.append(b);});
   $("tour").insertBefore(m,$("tHand"));
   const r=tRect(anchor),H=$("tour").clientHeight,W=$("tour").clientWidth,mh=m.offsetHeight,mw=m.offsetWidth;
   /* abre hacia abajo, salvo que no entre o que tape el cartelito (con "siguiente"); entonces, hacia arriba */
@@ -492,24 +494,30 @@ async function tLink(seq){
     tLoopDone(seq);await tWait(1600);
   }
 }
-/* paso 5: biblioteca, al final. toca el estante y recorre cada parte; el marco sigue lo que toca */
+/* paso 5: biblioteca, al final. toca el estante; toda la biblioteca queda marcada y la usa con archivos de ejemplo:
+   pasa a sonidos, busca escribiendo y toca "sumar" (el cartelito cambia y se ve el menú). Va despacio. */
 async function tLib(seq){
-  const ok=()=>seq===tSeq;
-  const rows=[["tema de ejemplo","artista de ejemplo · 3:12"],["otro tema","otra artista · 2:47"],["whoosh de ejemplo","sonido · 0:01"]].map(([a,x])=>tDemoRow(true,a,x));
-  rows.forEach(d=>d.g.classList.add("show"));
-  $("tDemo").replaceChildren(...rows.map(d=>d.row));tourPlace();
-  const part=async(e,word,box)=>{if(!e||!ok())return ok();tFoc=[box||e];tourPlace();await tWait(350);if(!ok())return false;return tTouch(e,word,ok);};
+  const ok=()=>seq===tSeq,txt=TOUR[tStep].t;
+  const mus=[["tema de ejemplo","artista de ejemplo · 3:12"],["otro tema","otra artista · 2:47"]].map(([a,x])=>tDemoRow(true,a,x));
+  const snd=[["whoosh de ejemplo","sonido · 0:01"],["lluvia de ejemplo","sonido · 0:12"]].map(([a,x])=>tDemoRow(true,a,x));
+  [...mus,...snd].forEach(d=>d.g.classList.add("show"));
+  const kind=k=>{$("lbMus").setAttribute("aria-pressed",k==="music");$("lbSnd").setAttribute("aria-pressed",k==="snd");};
+  const show=rs=>{$("tDemo").replaceChildren(...rs.map(d=>d.row));tourPlace();};
+  show(mus);$("llist").style.visibility="hidden";    // la lista real no asoma debajo del ejemplo
   while(ok()){
-    tFoc=null;
+    $("tTxt").textContent=txt;kind("music");$("lbQ").value="";show(mus);
     if(!await tPreTab(ok))return;
-    $("tDemo").style.visibility="";
-    if(!await part($("lbMus").parentElement,"música y sonidos"))return;
-    if(!await part($("lbQ"),"buscar"))return;
-    if(!await part($("lbViews").firstElementChild,"ordenar",$("lbViews")))return;
-    if(!await part($("lbAdd"),"sumar carpetas"))return;
-    tFoc=null;tourPlace();await tWait(350);if(!ok())return;
-    if(!await tTouch(rows[1].row,"todo lo tuyo",ok))return;
-    tLoopDone(seq);await tWait(1400);
+    $("tDemo").style.visibility="";await tWait(1100);if(!ok())return;
+    if(!await tTouch($("lbSnd"),"sonidos",ok))return;
+    kind("snd");show(snd);await tWait(1500);if(!ok())return;
+    if(!await tTouch($("lbQ"),"buscar",ok))return;
+    for(const ch of "whoosh"){$("lbQ").value+=ch;await tWait(110);if(!ok())return;}
+    await tWait(300);if(!ok())return;show(snd.slice(0,1));await tWait(1600);if(!ok())return;
+    if(!await tTouch($("lbAdd"),null,ok))return;
+    $("tTxt").textContent="suma archivos o vincula las carpetas que quieras";tourPlace();
+    const m=tMenu($("lbAdd"),[["plus","sumar archivos","se copian a tu carpeta y se ordenan"],["folder","vincular una carpeta","queda donde está, solo se lee"]]);
+    await tWait(3200);if(!ok())return;m.remove();
+    tLoopDone(seq);await tWait(900);
   }
 }
 

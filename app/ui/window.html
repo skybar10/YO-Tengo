@@ -7,15 +7,15 @@
 <style>
   @font-face{font-family:"Geist Mono";src:url("fonts/GeistMono.woff2") format("woff2");font-weight:100 900;font-display:block}
   *{box-sizing:border-box}
-  /* vidrio: oscuro al 62 % */
-  :root{--glass:rgba(12,12,14,.62);--hl:rgba(255,255,255,.07);--edge:rgba(255,255,255,.20);--inner:rgba(255,255,255,.14);
+  /* vidrio: oscuro al 72 % (2.1: más tinte, cambia menos con el fondo y con el ahorro de energía) */
+  :root{--glass:rgba(12,12,14,.72);--hl:rgba(255,255,255,.07);--edge:rgba(255,255,255,.20);--inner:rgba(255,255,255,.14);
     --ink:#fff;--mut:#c4c4ca;--ic:#d6d6dc;--field:rgba(0,0,0,.22);--fieldb:rgba(255,255,255,.18);--inbg:rgba(0,0,0,.36);--inb:rgba(255,255,255,.26);
     --btn2:rgba(255,255,255,.12);--red:#ff3b30;--redSoft:rgba(255,59,48,.2);color-scheme:dark;
     --sel:rgba(255,255,255,.16);--hover:rgba(255,255,255,.1);--focus:rgba(255,255,255,.4);--track:rgba(255,255,255,.22);
     --main:#f2f2f2;--mainHi:#fff;--mainInk:#111;--pbar:rgba(0,0,0,.3);--overlay:rgba(10,10,12,.96);--toast:rgba(20,20,22,.96);
     --panel:rgba(14,14,17,.95);--handle:#fff;--solid:rgba(18,18,21,.97);--pop:rgba(22,22,25,.98);--opq:#141417}
-  /* tema claro: al 78 % */
-  body.light{--glass:rgba(248,248,250,.78);--hl:rgba(255,255,255,.4);--edge:rgba(255,255,255,.7);--inner:rgba(255,255,255,.8);
+  /* tema claro: al 85 % */
+  body.light{--glass:rgba(248,248,250,.85);--hl:rgba(255,255,255,.4);--edge:rgba(255,255,255,.7);--inner:rgba(255,255,255,.8);
     --ink:#141416;--mut:#55555c;--ic:#3a3a40;--field:rgba(255,255,255,.5);--fieldb:rgba(0,0,0,.13);--inbg:rgba(255,255,255,.78);--inb:rgba(0,0,0,.2);--btn2:rgba(0,0,0,.06);
     --red:#e0261b;--redSoft:rgba(224,38,27,.16);color-scheme:light;--sel:rgba(0,0,0,.08);--hover:rgba(0,0,0,.06);
     --focus:rgba(0,0,0,.35);--track:rgba(0,0,0,.18);--main:#141416;--mainHi:#000;--mainInk:#fff;--pbar:rgba(255,255,255,.55);
@@ -541,7 +541,8 @@
   .tnext:hover{background:#333}
   /* 2.1: lo que dibuja el recorrido es sólido (opq): no deja ver lo de atrás, se vea o no el vidrio */
   .tdemo{position:absolute;background:var(--opq);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:10px}
-  .tdemo.dim::after{content:"";position:absolute;inset:0;border-radius:inherit;background:rgba(6,6,8,.74);transition:opacity .35s}
+  /* 2.1: al pasar a burbuja, el contenido se apaga y queda solo el vidrio, que se achica hasta la burbuja */
+  body.shrink .win>*{opacity:0;transition:opacity .12s}
   .tdemo button{pointer-events:none}
   .tdemo .it{background:var(--field)}
   /* 2.1 · recorrido: la ventana de "tu editor" entra desde el borde derecho, como si estuviera al lado */

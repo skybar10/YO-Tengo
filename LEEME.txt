@@ -26,7 +26,8 @@ Recorrido (1 minuto)
   descargar y ⋯); sonidos (toca la pestaña, busca un whoosh, lo escucha,
   lo guarda, lo baja y lo arrastra a tu editor); link (toca la pestaña,
   pega un link y baja); y tu biblioteca, todos tus archivos en un solo
-  lugar (música y sonidos, sumar carpetas, buscar, ordenar y tu lista).
+  lugar (pasa a sonidos, busca y muestra cómo sumar archivos o vincular
+  carpetas).
   Cada paso se repite hasta que tocás "siguiente", que se ilumina después
   de la primera vuelta. Todo es una simulación con ejemplos: no busca, no
   baja nada ni crea archivos (el whoosh se genera en la app).
@@ -214,7 +215,8 @@ Burbuja
     link encima.
   - Un clic en la burbuja abre la ventana, pegada a la burbuja. La ventana
     vuelve a ser burbuja cuando la minimizás: el círculo de arriba, Esc o
-    minimizarla desde la barra de tareas.
+    minimizarla desde la barra de tareas. Se achica hasta donde queda la
+    burbuja, que late para que veas dónde está.
   - Para moverla, mantenela apretada y deslizala: al soltarla se pega al
     borde más cercano de la pantalla, a 20 px de la orilla. Recuerda dónde
     la dejaste.
