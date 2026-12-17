@@ -7,8 +7,8 @@ y reemplaza solo lo que en Mac funciona distinto: la ventana, el portapapeles, l
 el llavero (la clave de Freesound), las carpetas y los programas de ayuda (yt-dlp, ffmpeg, deno).
 Así main.py se puede seguir cambiando para Windows y la versión de Mac lo sigue.
 
-Versión para Mac: sin burbuja (achicar y Esc minimizan al Dock), sin arrastrar archivos afuera de
-la ventana y sin actualizador de la app (el de Windows ofrecería el instalador de Windows).
+Versión para Mac: con burbuja (la misma página que en Windows; acá se maneja su ventana), sin arrastrar
+archivos afuera de la ventana y sin actualizador de la app (el de Windows ofrecería el instalador de Windows).
 Es una versión de prueba: anota los errores en un archivo de la Mac (registro_mac.py), que sale
 solo si la persona toca "avisar un problema" en opciones.
 Se arranca con main_mac.py; la compila mac/YoTengo-mac.spec.
@@ -508,9 +508,9 @@ def mac_js_error(self, texto):
 
 
 # ---------------------------------------------------------------- la ventana
-# Se agrega a la página al cargarla: esconde lo que en Mac no está (burbuja, arrastrar afuera,
-# actualizador de la app, bordes de Windows para cambiar el tamaño: en Mac se usan los del sistema)
-# y cambia los textos que hablan de eso (pin, recorrido, novedades).
+# Se agrega a la página al cargarla: esconde lo que en Mac no está (arrastrar afuera, actualizador
+# de la app, bordes de Windows para cambiar el tamaño: en Mac se usan los del sistema)
+# y cambia los textos que hablan de eso (recorrido, novedades).
 UI_MAC = r"""(function(){
 if(window.__ytMac)return;window.__ytMac=true;
 document.documentElement.classList.add("mac");
@@ -519,23 +519,12 @@ st.textContent=".dg,#cDrag,#updBar,.grip,.acc[data-k=upd]{display:none!important
   ".mrow{height:auto;min-height:42px;padding:8px 12px}.mrow span{flex:1;min-width:0}.mrow b{display:block}"+
   ".mrow small{display:block;font-size:10.5px;color:var(--mut);margin-top:2px}.mrow .acts{flex:none;display:flex;gap:10px}";
 document.head.appendChild(st);
-/* sin burbuja: el botón de achicar y Esc minimizan la ventana al Dock, como cualquier ventana de Mac */
-var tb=document.getElementById("toBub");
-if(tb){tb.title="minimizar (Esc)";try{tb.innerHTML=S('<path d="M6 12h12"/>')}catch(e){}}
-/* el pin: sin burbuja que fijar */
-try{var po=paintOpts;paintOpts=function(){po();var p=document.getElementById("pin");
-  if(p)p.title=opts.pin?"fijada encima de tus ventanas (tocá para soltarla)":"fijar encima de tus ventanas";};
-  document.getElementById("pin").onclick=function(){setOpt("pin",!opts.pin);
-    toast(opts.pin?"la ventana queda encima de las demás":"la ventana ya no queda encima");};
-  paintOpts();}catch(e){}
 /* soltar archivos: la ruta la da macOS a Python (ver soltar_archivos); acá no hay nada que pasar */
 window.chrome=window.chrome||{};if(!window.chrome.webview)window.chrome.webview={postMessageWithAdditionalObjects:function(){}};
 /* recorrido: en Mac no se arrastra afuera de la ventana; el paso de sonidos termina al bajar el whoosh */
 try{TOUR[2].t="busca, escucha, guarda, descarga";tDrag=function(d,n,ok){return tWait(1200).then(function(){return ok();});};}catch(e){}
-/* novedades: sin burbuja ni actualizador de la app */
-(function(){var g=document.querySelector('#news .rw [data-ic="gear"]'),d=document.querySelector('#news .rw [data-ic="down"]');
-  g=g&&g.closest(".rw");g=g&&g.querySelector(":scope>div>span");if(g)g.textContent="menos cosas para abrir; el pin viene puesto (la ventana queda encima de las demás) y conectar freesound es más fácil.";
-  d=d&&d.closest(".rw");if(d)d.style.display="none";})();
+/* novedades: sin actualizador de la app */
+(function(){var d=document.querySelector('#news .rw [data-ic="down"]');d=d&&d.closest(".rw");if(d)d.style.display="none";})();
 /* versión de prueba: los errores de la página van al registro (queda en esta Mac) */
 var nE=0;function rep(m){if(nE++<30)try{pywebview.api.mac_js_error(String(m).slice(0,800))}catch(e){}}
 window.addEventListener("error",function(e){rep((e.message||"error")+" ("+String(e.filename||"").split("/").pop()+":"+(e.lineno||0)+")"+(e.error&&e.error.stack?"\n"+e.error.stack:""));});
@@ -597,6 +586,10 @@ def _on_main_loaded(self):
     if first:
         self._apply_pin()
         tope(self._main)
+        try:
+            self._main.events.minimized += lambda: threading.Thread(target=self._on_minimized, daemon=True).start()
+        except Exception as e:
+            M.log("sin aviso de minimizar:", e)
     soltar_archivos(self)
     self._js(self._main, "init", self.state())
 
@@ -612,10 +605,14 @@ def tope(win):
 
 
 def _apply_pin(self):
-    """Pin prendido: la ventana queda encima de las otras. Desde la 2.1.0 viene puesto (como en Windows):
-    quien nunca lo tocó lo tiene prendido; quien lo sacó lo sigue teniendo sacado."""
+    """Pin prendido: la ventana y la burbuja quedan encima de las otras. Desde la 2.1.0 viene puesto
+    (como en Windows): quien nunca lo tocó lo tiene prendido; quien lo sacó lo sigue teniendo sacado."""
+    pin = bool(self._cfg.get("pin", True))
     if self._main is not None:
-        self._main.on_top = bool(self._cfg.get("pin", True))
+        self._main.on_top = pin
+    if self._bub is not None and self._bub_ready.is_set():
+        p = self._bub.native
+        a_ui(lambda: p.setLevel_(NIVEL_PIN if pin else 0))
 
 
 def dialogo(api, abrir):
@@ -637,13 +634,432 @@ def dialogos_delante(api, win):
     win.create_file_dialog = lambda *a, **k: dialogo(api, lambda: original(*a, **k))
 
 
-def minimizar(self):
-    """Lo que en Windows es pasar a burbuja (botón de achicar y Esc). En Mac no hay burbuja:
-    la ventana se minimiza al Dock, como cualquier otra, sin cambiar de tamaño ni de lugar."""
-    if self._main is None or self._quitting:
+# ---------------------------------------------------------------- la burbuja
+# La misma página que en Windows (bubble.html). Lo que cambia es cómo se maneja su ventana:
+# - es un panel que no se lleva el foco (tocarla no saca a la persona del programa que está usando),
+#   está en todos los escritorios y no tiene bordes;
+# - la ventana mide siempre lo desplegado; lo que no está dibujado deja pasar los clics: un hilo mira
+#   dónde está el mouse (cerrada: solo el círculo recibe clics; abierta: todo) y le avisa a la página
+#   cuando entra o sale (hace lo que en Windows hace la región de clics);
+# - medidas en puntos y desde abajo a la izquierda de la pantalla, como las da macOS.
+TAM, ANCHO, FUERA, MARGEN, CIRCULO = M.B_SMALL, M.B_WIDE, M.B_EDGE, M.B_MARGIN, M.B_CIRCLE
+NIVEL_PIN = 25                       # NSStatusWindowLevel: el mismo que la ventana con pin
+FORZAR_MOVIMIENTO = False            # las pruebas lo prenden (la Mac de GitHub tiene "reducir movimiento")
+_clases = {}
+_API = {}
+
+BUB_JS = r"""(function(){if(!window.app||app.macHover)return;
+app.macHover=function(on){var c=document.getElementById("circ");
+  c.dispatchEvent(new MouseEvent(on?"mouseenter":"mouseleave"));
+  if(!on)document.documentElement.dispatchEvent(new MouseEvent("mouseleave"));};})();"""
+
+
+def en_ui(fn, espera=5):
+    """Corre fn en el hilo de las ventanas y devuelve lo que dé."""
+    from Foundation import NSThread
+    from PyObjCTools import AppHelper
+    if NSThread.isMainThread():
+        return fn()
+    listo, res = threading.Event(), {}
+
+    def go():
+        try:
+            res["v"] = fn()
+        except Exception as e:
+            res["e"] = e
+        finally:
+            listo.set()
+    AppHelper.callAfter(go)
+    if not listo.wait(espera):
+        raise TimeoutError("la ventana no respondió")
+    if "e" in res:
+        raise res["e"]
+    return res.get("v")
+
+
+def a_ui(fn):
+    """Corre fn en el hilo de las ventanas, sin esperar (en orden con lo anterior)."""
+    from PyObjCTools import AppHelper
+    AppHelper.callAfter(fn)
+
+
+def area(x=None, y=None):
+    """Lugar útil (sin la barra de arriba ni el Dock) de la pantalla donde está (x, y);
+    sin punto, el de la pantalla principal. Devuelve (izquierda, abajo, derecha, arriba)."""
+    def go():
+        from AppKit import NSScreen
+        pant = list(NSScreen.screens() or [])
+        s = pant[0] if pant else NSScreen.mainScreen()
+        if x is not None:
+            for p in pant:
+                f = p.frame()
+                if f.origin.x <= x < f.origin.x + f.size.width and f.origin.y <= y < f.origin.y + f.size.height:
+                    s = p
+                    break
+        v = s.visibleFrame()
+        return v.origin.x, v.origin.y, v.origin.x + v.size.width, v.origin.y + v.size.height
+    return en_ui(go)
+
+
+def ajustar(x, y, borde=True):
+    """Como _snap en Windows: la burbuja queda adentro de la pantalla; con borde, pegada al más cercano."""
+    x0, y0, x1, y1 = area(x + TAM / 2, y + TAM / 2)
+    lo_x, hi_x, lo_y, hi_y = x0 - FUERA, x1 - TAM + FUERA, y0 - FUERA, y1 - TAM + FUERA
+    x, y = min(max(x, lo_x), hi_x), min(max(y, lo_y), hi_y)
+    if borde:
+        d = {"l": x - lo_x, "r": hi_x - x, "b": y - lo_y, "t": hi_y - y}
+        lado = min(d, key=d.get)
+        x = lo_x if lado == "l" else hi_x if lado == "r" else x
+        y = lo_y if lado == "b" else hi_y if lado == "t" else y
+    return x, y
+
+
+def poco_movimiento():
+    """La Mac tiene prendido "reducir movimiento": la ventana no viaja hasta la burbuja."""
+    if FORZAR_MOVIMIENTO:
         return False
-    self._main.minimize()
+    try:
+        from AppKit import NSWorkspace
+        return bool(NSWorkspace.sharedWorkspace().accessibilityDisplayShouldReduceMotion())
+    except Exception:
+        return False
+
+
+def panel_burbuja():
+    """La clase de la ventana de la burbuja: un panel sin bordes que no se lleva el foco."""
+    if "panel" not in _clases:
+        import AppKit
+        import objc
+        sin_foco = getattr(AppKit, "NSWindowStyleMaskNonactivatingPanel", 1 << 7)
+
+        class YTBurbuja(AppKit.NSPanel):
+            def initWithContentRect_styleMask_backing_defer_(self, r, m, b, d):
+                self = objc.super(YTBurbuja, self).initWithContentRect_styleMask_backing_defer_(
+                    r, AppKit.NSWindowStyleMaskBorderless | sin_foco, b, d)
+                if self is not None:
+                    self.setHidesOnDeactivate_(False)
+                    self.setBecomesKeyOnlyIfNeeded_(True)
+                return self
+
+            def canBecomeKeyWindow(self):
+                return False
+
+            def canBecomeMainWindow(self):
+                return False
+
+            def standardWindowButton_(self, b):
+                # pywebview esconde los botones de la ventana; sin bordes no hay: se le da uno que no está en ningún lado
+                return objc.super(YTBurbuja, self).standardWindowButton_(b) or AppKit.NSButton.alloc().init()
+        _clases["panel"] = YTBurbuja
+    return _clases["panel"]
+
+
+def mac_ventanas():
+    """Antes de abrir la app: el primer clic en la burbuja llega a la página aunque YO-Tengo no esté
+    al frente, y tocar el ícono del Dock con la burbuja a la vista vuelve a la ventana."""
+    import objc
+    from webview.platforms import cocoa
+
+    def primer_clic(self, event):
+        w = self.window()
+        return bool(w is not None and isinstance(w, panel_burbuja()))
+    try:
+        objc.classAddMethods(cocoa.BrowserView.WebKitHost,
+                             [objc.selector(primer_clic, selector=b"acceptsFirstMouse:", signature=b"Z@:@")])
+    except Exception as e:
+        M.log("primer clic:", e)
+
+    class YTApp(cocoa.BrowserView.AppDelegate):
+        def applicationShouldHandleReopen_hasVisibleWindows_(self, app, visibles):
+            api = _API.get("api")
+            if api is not None and api._mode == "bubble" and not api._quitting:
+                threading.Thread(target=api.to_window, daemon=True).start()
+            return True
+    cocoa.BrowserView.AppDelegate = YTApp
+
+
+def _bub_xy(self):
+    """Dónde va el círculo (esquina de abajo a la izquierda de su cuadrado): donde la dejaron,
+    o abajo a la derecha de la pantalla principal, arriba del Dock."""
+    pos = self._cfg.get("bubble")
+    try:
+        return ajustar(float(pos["x"]), float(pos["y"]), borde=False)
+    except Exception:
+        x0, y0, x1, y1 = area()
+        return x1 - TAM + FUERA, y0 - FUERA
+
+
+def _circulo_x(self):
+    wx = self._bf[0]
+    return wx + (ANCHO - TAM if self._dir == "l" else 0)
+
+
+def to_bubble(self):
+    """Botón de achicar, Esc o minimizar: la ventana se achica hasta la burbuja y se esconde."""
+    if not self._accepted() or not self._base() or self._main is None or self._quitting:
+        return False
+    self._mode = "bubble"
+    self._shrink()
+    if self._bub is None:
+        from webview.platforms import cocoa
+        _clases.setdefault("ventana", cocoa.BrowserView.WindowHost)
+        cocoa.BrowserView.WindowHost = panel_burbuja()     # solo para esta ventana (ver _on_bub_loaded)
+        self._bub = webview.create_window(
+            "YO-Tengo · burbuja", url=str(M.UI / "bubble.html"), js_api=M.BubbleApi(self),
+            width=ANCHO, height=TAM, frameless=True, transparent=True, easy_drag=False, focus=False,
+            resizable=False, on_top=False, shadow=False, hidden=True, background_color="#000000")
+        self._bub.events.loaded += self._on_bub_loaded
+    else:
+        self._js(self._bub, "reset")
+        self._sync_bubble()
+        self._show_bubble()
+        self._js(self._bub, "hello")
+    self._main.hide()
+    if not self._watching:
+        self._watching = True
+        threading.Thread(target=self._watch, daemon=True).start()
+        threading.Thread(target=self._raton, daemon=True).start()
     return True
+
+
+def _on_bub_loaded(self):
+    from AppKit import NSColor
+    from webview.platforms import cocoa
+    if "ventana" in _clases:
+        cocoa.BrowserView.WindowHost = _clases["ventana"]
+    p = self._bub.native
+
+    def preparar():
+        # en todos los escritorios, quieta al cambiar de escritorio, fuera de ⌘` y junto a apps en pantalla completa
+        p.setCollectionBehavior_((1 << 0) | (1 << 4) | (1 << 6) | (1 << 8))
+        p.setHidesOnDeactivate_(False)
+        p.setOpaque_(False)
+        p.setHasShadow_(False)
+        p.setBackgroundColor_(NSColor.clearColor())
+        p.setIgnoresMouseEvents_(True)
+    try:
+        en_ui(preparar)
+        self._bub.evaluate_js(BUB_JS)
+    except Exception as e:
+        M.log("burbuja:", e)
+    self._bub_ready.set()
+    self._sync_bubble()
+    if self._mode == "bubble":
+        self._show_bubble()
+        self._js(self._bub, "hello")
+
+
+def _show_bubble(self):
+    x, y = self._bub_xy()
+    self._place(x, y)
+    p, nivel = self._bub.native, NIVEL_PIN if self._cfg.get("pin", True) else 0
+    a_ui(lambda: (p.setLevel_(nivel), p.orderFrontRegardless()))
+
+
+def _place(self, x, y):
+    """Ubica la burbuja con el círculo en (x, y) y elige hacia dónde se despliega."""
+    from AppKit import NSMakeRect
+    x0, y0, x1, y1 = area(x + TAM / 2, y + TAM / 2)
+    self._dir = "l" if x + ANCHO > x1 else "r"
+    wx = x if self._dir == "r" else x + TAM - ANCHO
+    self._bf = (wx, y)
+    p = self._bub.native
+    a_ui(lambda: p.setFrame_display_(NSMakeRect(wx, y, ANCHO, TAM), True))
+    self.bub_open(False)
+    self._js(self._bub, "side", self._dir)
+
+
+def bub_open(self, on):
+    """Desplegada recibe clics en todo el ancho; cerrada, solo en el círculo (lo aplica _raton)."""
+    self._abierta = bool(on)
+
+
+def bub_inside(self):
+    """¿El mouse está sobre la burbuja?"""
+    from AppKit import NSEvent
+    bf = getattr(self, "_bf", None)
+    if not bf:
+        return False
+    p = NSEvent.mouseLocation()
+    return bf[0] <= p.x < bf[0] + ANCHO and bf[1] <= p.y < bf[1] + TAM
+
+
+def _raton(self):
+    """Mira dónde está el mouse: deja pasar los clics fuera de lo dibujado y avisa a la página
+    cuando el mouse entra o sale (para desplegarla y plegarla)."""
+    from AppKit import NSEvent
+    dentro = None
+    while not self._quitting:
+        time.sleep(0.04)
+        bf = getattr(self, "_bf", None)
+        if self._mode != "bubble" or not self._bub_ready.is_set() or not bf:
+            dentro = None
+            continue
+        if getattr(self, "_apretando", False):
+            continue
+        p = NSEvent.mouseLocation()
+        x0 = bf[0] if getattr(self, "_abierta", False) else _circulo_x(self)
+        x1 = bf[0] + ANCHO if getattr(self, "_abierta", False) else x0 + TAM
+        d = x0 <= p.x < x1 and bf[1] <= p.y < bf[1] + TAM
+        if d != dentro:
+            dentro = d
+            panel = self._bub.native
+            a_ui(lambda v=not d: panel.setIgnoresMouseEvents_(v))
+            self._js(self._bub, "macHover", d)
+
+
+def bub_press(self, url=None):
+    """Se apretó el círculo: si el mouse se mueve, la burbuja lo sigue y al soltar se pega al borde;
+    si se suelta sin mover, es un clic y abre la ventana."""
+    from AppKit import NSEvent, NSPoint
+    if self._bub is None or self._mode != "bubble" or not getattr(self, "_bf", None):
+        return None
+    p = self._bub.native
+    start = NSEvent.mouseLocation()
+    off_x, off_y = start.x - self._bf[0], start.y - self._bf[1]
+    moved, t0 = False, time.monotonic()
+    self._apretando = True
+    try:
+        while NSEvent.pressedMouseButtons() & 1 and time.monotonic() - t0 < 120:
+            pt = NSEvent.mouseLocation()
+            if not moved and abs(pt.x - start.x) + abs(pt.y - start.y) > 5:
+                moved = True
+                self.bub_open(False)
+                self._js(self._bub, "drag", True)
+            if moved:
+                nx, ny = pt.x - off_x, pt.y - off_y
+                self._bf = (nx, ny)
+                a_ui(lambda o=NSPoint(nx, ny): p.setFrameOrigin_(o))
+            time.sleep(0.012)
+    finally:
+        self._apretando = False
+    if not moved:
+        self.to_window(url)
+        return "click"
+    x, y = ajustar(_circulo_x(self), self._bf[1])
+    self._cfg["bubble"] = {"x": x, "y": y}
+    M.save_cfg(self._cfg)
+    self._place(x, y)
+    self._js(self._bub, "drag", False)
+    return "drag"
+
+
+def to_window(self, url=None):
+    self._mode = "window"
+    self._unshrink()
+    if self._bub is not None and self._bub_ready.is_set():
+        self._anchor()
+        p = self._bub.native
+        a_ui(lambda: p.orderOut_(None))
+        self._from_bub = True
+    m = self._main.native
+    a_ui(lambda: m.isMiniaturized() and m.deminiaturize_(None))
+    self._main.show()
+    self._apply_pin()
+    if url and M.yt_id(url):
+        self._js(self._main, "load", M.yt_url(M.yt_id(url)))
+
+
+def _anchor(self):
+    """Ubica la ventana pegada a la burbuja, hacia el lado donde hay lugar."""
+    from AppKit import NSPoint
+    m = self._main.native
+    fr = en_ui(lambda: m.frame())
+    w, h = fr.size.width, fr.size.height
+    cx0, by = _circulo_x(self), self._bf[1]
+    left, bottom, right, top = cx0 + MARGEN, by + MARGEN, cx0 + TAM - MARGEN, by + TAM - MARGEN
+    cx, cy = (left + right) / 2, (top + bottom) / 2
+    x0, y0, x1, y1 = area(cx, cy)
+    x = left if cx < x0 + (x1 - x0) / 3 else right - w              # a la izquierda → se abre a la derecha
+    y = top - h if cy > y1 - (y1 - y0) / 3 else bottom              # arriba → se abre hacia abajo
+    x, y = min(max(x, x0), x1 - w), min(max(y, y0), y1 - h)
+    a_ui(lambda: m.setFrameOrigin_(NSPoint(x, y)))
+
+
+def _shrink(self):
+    """La ventana se achica y viaja hasta donde aparece la burbuja (lo de adentro se apaga antes).
+    Minimizada, o con "reducir movimiento", no viaja."""
+    from AppKit import NSMakeRect, NSSize
+    self._before = None
+    m = self._main.native
+    try:
+        mini, vis, fr, ms = en_ui(lambda: (bool(m.isMiniaturized()), bool(m.isVisible()), m.frame(), m.minSize()))
+    except Exception:
+        return
+    if mini or not vis or poco_movimiento():
+        return
+    x0, y0, w0, h0 = fr.origin.x, fr.origin.y, fr.size.width, fr.size.height
+    self._before = (x0, y0, w0, h0, ms.width, ms.height)
+    bx, by = self._bub_xy()
+    cx, cy, d = bx + TAM / 2, by + TAM / 2, CIRCULO
+    self._js(self._main, "shrink", True)
+    a_ui(lambda: m.setMinSize_(NSSize(1, 1)))
+    time.sleep(0.13)
+    dur, t0 = 0.32, time.monotonic()
+    while True:
+        p = min(1.0, (time.monotonic() - t0) / dur)
+        e = 1 - (1 - p) ** 3
+        r = NSMakeRect(x0 + (cx - d / 2 - x0) * e, y0 + (cy - d / 2 - y0) * e, w0 + (d - w0) * e, h0 + (d - h0) * e)
+        a_ui(lambda r=r: m.setFrame_display_(r, True))
+        if p >= 1:
+            break
+        time.sleep(0.012)
+
+
+def _unshrink(self):
+    """Devuelve la ventana a su tamaño (antes de ubicarla junto a la burbuja) y prende lo de adentro."""
+    from AppKit import NSMakeRect, NSSize
+    b, self._before = getattr(self, "_before", None), None
+    if b:
+        m = self._main.native
+        a_ui(lambda: (m.setFrame_display_(NSMakeRect(*b[:4]), True), m.setMinSize_(NSSize(b[4], b[5]))))
+    self._js(self._main, "shrink", False)
+
+
+def _on_minimized(self):
+    """Minimizar (⌘M o desde el menú) la vuelve burbuja, como el botón y Esc."""
+    time.sleep(0.15)
+    if self._mode == "window" and not self._quitting:
+        self.to_bubble()
+
+
+def leer_solo(pb):
+    """¿Se puede mirar lo copiado sin que la persona toque nada? Las Mac nuevas pueden avisar
+    "YO-Tengo quiere pegar…": si la persona dijo que no (o macOS pregunta cada vez), no se mira solo
+    y queda el botón "pegar" de la burbuja. Como mucho, el aviso sale una vez."""
+    try:
+        modo = int(pb.accessBehavior())
+    except Exception:
+        return True                     # macOS sin ese aviso
+    return modo in (0, 2)               # por defecto o "siempre permitir" (1: preguntar, 3: nunca)
+
+
+def _watch(self):
+    """Mira si copiaste un link de YouTube (solo con la burbuja a la vista)."""
+    from AppKit import NSPasteboard
+    seq, avisado = None, False
+    while not self._quitting:
+        time.sleep(0.4)
+        if self._mode != "bubble" or not self._bub_ready.is_set():
+            continue
+        try:
+            pb = NSPasteboard.generalPasteboard()
+            now = pb.changeCount()
+            if now == seq:
+                continue
+            seq = now
+            if not leer_solo(pb):
+                if not avisado:
+                    avisado = True
+                    M.log("portapapeles: macOS no deja mirarlo solo; queda el botón pegar")
+                continue
+            vid = M.yt_id(clip_text())
+            if vid and vid != self._last_clip and not self._dl.busy:
+                self._last_clip = vid
+                self._js(self._bub, "clip", M.yt_url(vid))
+        except Exception as e:
+            M.log("portapapeles:", e)
+            time.sleep(2)
 
 
 def lib_show(self, iid):
@@ -778,8 +1194,9 @@ def _adaptar():
     A._upd_boot = lambda self: None                        # actualizador de la app: apagado en Mac
     # quien instala en Mac no tiene carpetas de la 1.8 (y mirar Descargas al abrir pediría permiso)
     A._old_dirs = lambda self: (APOYO / "sin-1.8" / "Audio", APOYO / "sin-1.8" / "Sonidos")
-    A.to_bubble = minimizar                                # sin burbuja ni _shrink: minimiza normal
-    A._on_minimized = lambda self: None                    # (main.py lo usa para pasar a burbuja; acá no se conecta)
+    for name in ("to_bubble", "_on_bub_loaded", "_show_bubble", "_place", "bub_open", "bub_inside", "bub_press",
+                 "to_window", "_anchor", "_shrink", "_unshrink", "_on_minimized", "_watch", "_bub_xy", "_raton"):
+        setattr(A, name, globals()[name])                  # la burbuja (ver "la burbuja", arriba)
     A.drag_out = lambda self, kind, iid=None, key=None: False
     A.win_resize = lambda self, edge: None
     A.lib_show = lib_show
@@ -817,7 +1234,9 @@ def arrancar(despues=None):
     api = M.Api()
     webview.settings["ALLOW_FILE_URLS"] = False
     webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = False
-    blindar(lambda w: MAC_CALLS if w is api._main else set())
+    _API["api"] = api
+    blindar(lambda w: MAC_CALLS if w is api._main else M.BUB_CALLS if w is api._bub else set())
+    mac_ventanas()
     servidor.iniciar(api._lib)
     w, h = tamano_inicial(api._cfg)
     win = webview.create_window(M.APP_NAME, url=str(M.UI / "window.html"), js_api=api, width=w, height=h,

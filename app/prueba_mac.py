@@ -6,8 +6,8 @@
                             carpetas y el servidor de la biblioteca.
     YOTENGO_PRUEBA=ventana  abre la app de verdad, saca fotos de la ventana, toca un botón, prueba que
                             se escuche un archivo de la biblioteca (y de una carpeta vinculada), el pin
-                            puesto al abrir, que Esc minimice normal, el recorrido y que la página no
-                            pueda irse a otro sitio.
+                            puesto al abrir, la burbuja (Esc, el mouse encima, un link copiado, volver),
+                            el recorrido y que la página no pueda irse a otro sitio.
     YOTENGO_PRUEBA=primera  como la primera vez: la bienvenida entera, con clics de mouse de verdad.
 
 YOTENGO_PRUEBA_SALIDA: carpeta donde quedan resultados.json y las fotos. Devuelve 0 si todo lo esencial anduvo."""
@@ -217,11 +217,15 @@ def prueba_codigo(r):
             s = a.state()
             json.dumps(s)
             ok = s["need_base"] and s["base_suggest"] == "Música/YO-Tengo" and not s["glass"] and s["legacy"] == [] \
-                and s["pin"] is True and M.Api.to_bubble is P.minimizar and "license_text" in P.MAC_CALLS
-            return ok, s
+                and s["pin"] is True and "license_text" in P.MAC_CALLS
+            # todo lo de la burbuja que en Windows usa user32 está reemplazado
+            nombres = ("to_bubble", "_on_bub_loaded", "_show_bubble", "_place", "bub_open", "bub_inside", "bub_press",
+                       "to_window", "_anchor", "_shrink", "_unshrink", "_on_minimized", "_watch", "_apply_pin")
+            faltan = [n for n in nombres if getattr(M.Api, n) is not getattr(P, n)]
+            return ok and not faltan, {"estado": s, "sin reemplazar": faltan}
         finally:
             M.CFG_FILE = cfg
-    r.check("api de la ventana (pin puesto si no hay nada guardado; sin burbuja)", api)
+    r.check("api de la ventana (pin puesto si no hay nada guardado; burbuja de Mac)", api)
 
     def licencia():
         cfg = M.CFG_FILE
@@ -307,6 +311,40 @@ def clic(win, x, y):
     listo.wait(10)
 
 
+def _cg():
+    import ctypes
+
+    class CGPoint(ctypes.Structure):
+        _fields_ = [("x", ctypes.c_double), ("y", ctypes.c_double)]
+    cg = ctypes.CDLL("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+    cf = ctypes.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+    cg.CGWarpMouseCursorPosition.argtypes = [CGPoint]
+    cg.CGWarpMouseCursorPosition.restype = ctypes.c_int32
+    cg.CGEventCreateMouseEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint32, CGPoint, ctypes.c_uint32]
+    cg.CGEventCreateMouseEvent.restype = ctypes.c_void_p
+    cg.CGEventPost.argtypes = [ctypes.c_uint32, ctypes.c_void_p]
+    cf.CFRelease.argtypes = [ctypes.c_void_p]
+    return cg, cf, CGPoint
+
+
+def raton(x, y):
+    """Lleva el puntero a (x, y) de la pantalla (desde arriba a la izquierda). No hace falta permiso."""
+    cg, _, CGPoint = _cg()
+    cg.CGWarpMouseCursorPosition(CGPoint(x, y))
+
+
+def ratones(eventos):
+    """Eventos de mouse de mentira para todo macOS: (tipo, x, y); 1 apretar, 6 arrastrar, 2 soltar.
+    Puede que la Mac de GitHub no los deje pasar (hace falta permiso de accesibilidad)."""
+    cg, cf, CGPoint = _cg()
+    for tipo, x, y in eventos:
+        ev = cg.CGEventCreateMouseEvent(None, tipo, CGPoint(x, y), 0)
+        if ev:
+            cg.CGEventPost(0, ev)
+            cf.CFRelease(ev)
+        time.sleep(0.05)
+
+
 def prueba_ventana(r):
     P.preparar_bin()
     base = Path.home() / "Music" / "YO-Tengo-prueba"
@@ -327,7 +365,7 @@ def prueba_ventana(r):
                                       "seen_ver": M.VERSION, "tip_seen": True, "mac_aviso": True,
                                       "extra": [[str(vinc), "music"]]}), encoding="utf-8")
     salida = r.salida
-    reloj = threading.Timer(240, lambda: os._exit(3))       # si algo se cuelga, la prueba no queda abierta
+    reloj = threading.Timer(330, lambda: os._exit(3))       # si algo se cuelga, la prueba no queda abierta
     reloj.daemon = True
     reloj.start()
 
@@ -353,12 +391,11 @@ def prueba_ventana(r):
                        "recorrido:TOUR.length,paso3:TOUR[2].t,pin:document.getElementById('pin').title,"
                        "novedades:news.map(x=>x.textContent).join(' | '),iconos:news.every(x=>x.querySelector('.ic svg')),"
                        "solid:document.body.classList.contains('solid')}})()")
-                ok = d["mac"] and d["toBub"] != "none" and d["iconos"] and d["toBubTit"] == "minimizar (Esc)" and d["grips"] \
+                ok = d["mac"] and d["toBub"] != "none" and d["iconos"] and "burbuja" in d["toBubTit"] and d["grips"] \
                     and d["actualizar"] == "none" and d["recorrido"] == 5 and "arrastra" not in d["paso3"] \
-                    and "burbuja" not in d["pin"] and "burbuja" not in d["novedades"] \
-                    and "se actualiza sola" not in d["novedades"] and d["solid"]
+                    and "burbuja" in d["pin"] and "se actualiza sola" not in d["novedades"] and d["solid"]
                 return ok, d
-            r.check("se esconde lo que en Mac no está (burbuja, actualizador, arrastrar afuera)", escondido)
+            r.check("se esconde lo que en Mac no está (actualizador, arrastrar afuera); la burbuja está", escondido)
 
             def nivel():
                 from PyObjCTools import AppHelper
@@ -450,27 +487,156 @@ def prueba_ventana(r):
                     {"url": url, "resultado": v, "vinculadas": lk}
             r.check("carpeta vinculada: se ve en la biblioteca y se escucha donde está", vinculada)
 
-            def minimizar():
-                antes = nivel()
+            def bub():
+                """Cómo está la burbuja y la ventana, según macOS."""
+                p, m = api._bub.native if api._bub else None, api._main.native
+
+                def go():
+                    d = {"ventana_visible": bool(m.isVisible()), "ventana": [round(v) for v in (
+                        m.frame().origin.x, m.frame().origin.y, m.frame().size.width, m.frame().size.height)]}
+                    if p is not None:
+                        f = p.frame()
+                        d.update(visible=bool(p.isVisible()), nivel=int(p.level()), deja_pasar=bool(p.ignoresMouseEvents()),
+                                 cuadro=[round(f.origin.x), round(f.origin.y), round(f.size.width), round(f.size.height)],
+                                 clase=str(p.className()), foco=bool(p.isKeyWindow()))
+                    return d
+                return P.en_ui(go)
+
+            def bjs(code):
+                return api._bub.evaluate_js(code)
+
+            def esperar(cond, seg=8):
+                t = time.monotonic()
+                while time.monotonic() - t < seg:
+                    try:
+                        if cond():
+                            return True
+                    except Exception:
+                        pass
+                    time.sleep(0.2)
+                return False
+
+            def circulo():
+                """Centro del círculo, en coordenadas de la pantalla de CoreGraphics (desde arriba a la izquierda)."""
+                alto = P.en_ui(lambda: __import__("AppKit").NSScreen.screens()[0].frame().size.height)
+                cx = P._circulo_x(api) + P.TAM / 2
+                cy = api._bf[1] + P.TAM / 2
+                return cx, alto - cy
+
+            antes = nivel()
+            raton(30, 30)                                       # el mouse lejos de donde aparece la burbuja
+
+            def a_burbuja():
+                P.FORZAR_MOVIMIENTO = True                      # que viaje aunque la Mac de GitHub tenga "reducir movimiento"
                 js("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))")
-                t = time.monotonic()
-                while time.monotonic() - t < 6 and not nivel().get("mini"):
-                    time.sleep(0.3)
+                esperar(lambda: api._bub_ready.is_set() and bub().get("visible"), 20)
+                time.sleep(1.5)
+                d = bub()
+                x0, y0, x1, y1 = P.area()
+                lugar = [round(x1 - P.TAM + P.FUERA - (P.ANCHO - P.TAM)), round(y0 - P.FUERA)]
+                ok = api._mode == "bubble" and d.get("visible") and not d["ventana_visible"] \
+                    and d.get("nivel") == P.NIVEL_PIN and d.get("cuadro") == lugar + [P.ANCHO, P.TAM] \
+                    and d.get("deja_pasar") is True and d.get("clase") == "YTBurbuja" and not d.get("foco") \
+                    and api._dir == "l" and api._before is not None
+                return ok, {"burbuja": d, "esperado": lugar, "lado": api._dir, "viajó": api._before is not None}
+            r.check("Esc: la ventana viaja hasta la burbuja; aparece abajo a la derecha, encima (pin) y sin foco", a_burbuja)
+            pantalla(salida / "pantalla-burbuja.png")
+            r.check("foto: burbuja", lambda: foto(api._bub, salida / "4-burbuja.png"))
+
+            def encima():
+                raton(*circulo())
+                abierta = esperar(lambda: api._abierta and bjs("document.getElementById('bub').classList.contains('open')"), 6)
+                time.sleep(0.6)
+                d1 = bub()
+                foto(api._bub, salida / "4b-burbuja-abierta.png")
+                pantalla(salida / "pantalla-burbuja-abierta.png")
+                raton(30, 30)
+                cerrada = esperar(lambda: not api._abierta and not bjs("document.getElementById('bub').classList.contains('open')"), 6)
+                time.sleep(0.3)
+                d2 = bub()
+                ok = abierta and cerrada and d1.get("deja_pasar") is False and d2.get("deja_pasar") is True
+                return ok, {"abierta": abierta, "con el mouse encima": d1, "cerrada": cerrada, "mouse afuera": d2}
+            r.check("mouse encima: se despliega y recibe clics; mouse afuera: se pliega y deja pasar los clics", encima)
+
+            def link():
+                pb = __import__("AppKit").NSPasteboard.generalPasteboard()
+                try:
+                    modo = int(pb.accessBehavior())
+                except Exception:
+                    modo = "no existe"
+                P.clip_set("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+                hot = esperar(lambda: bjs("document.getElementById('circ').classList.contains('hot')"), 6)
+                time.sleep(0.5)
+                foto(api._bub, salida / "4c-burbuja-link.png")
+                return hot, {"se encendió": hot, "permiso del portapapeles (accessBehavior)": modo}
+            r.check("copiar un link de YouTube enciende la burbuja", link)
+            bjs("app.reset()")
+
+            def pin_burbuja():
+                api.set_option("pin", False)
+                time.sleep(0.6)
+                a = bub().get("nivel")
+                api.set_option("pin", True)
+                time.sleep(0.6)
+                b = bub().get("nivel")
+                return a == 0 and b == P.NIVEL_PIN, {"sin pin": a, "con pin": b}
+            r.check("el pin también fija la burbuja", pin_burbuja)
+
+            def arrastrar():
+                x, y = circulo()
+                raton(x, y)
+                time.sleep(0.6)
+                ratones([(1, x, y)] + [(6, x - (x - 120) * k / 12, y - 300 * k / 12) for k in range(1, 13)] + [(2, 120, y - 300)])
+                movida = esperar(lambda: isinstance(api._cfg.get("bubble"), dict), 5)
                 time.sleep(0.8)
-                mini = nivel()
-                pantalla(salida / "pantalla-minimizada.png")
-                api._main.restore()
-                t = time.monotonic()
-                while time.monotonic() - t < 6 and nivel().get("mini"):
-                    time.sleep(0.3)
-                time.sleep(0.8)
-                despues = nivel()
-                ok = mini.get("mini") is True and despues.get("mini") is False and api._mode == "window" \
-                    and despues.get("size") == antes.get("size") and despues.get("pos") == antes.get("pos") \
-                    and api._bub is None
-                return ok, {"antes": antes, "minimizada": mini, "de vuelta": despues, "modo": api._mode}
-            r.check("Esc minimiza al Dock como cualquier ventana (sin burbuja ni achicarse) y vuelve igual", minimizar)
-            r.check("foto: de vuelta después de minimizar", lambda: foto(api._main, salida / "1b-de-vuelta.png"))
+                d = bub()
+                x0, y0, x1, y1 = P.area()
+                ok = movida and api._dir == "r" and d.get("cuadro", [None])[0] == round(x0 - P.FUERA)
+                return ok, {"guardada": api._cfg.get("bubble"), "burbuja": d, "lado": api._dir}
+            if not r.check("arrastrar con el mouse: la burbuja se mueve y se pega al borde izquierdo (solo informa:"
+                           " la Mac de GitHub puede no dejar mover el mouse de mentira)", arrastrar, esencial=False):
+                api._cfg.pop("bubble", None)
+            pantalla(salida / "pantalla-burbuja-movida.png")
+
+            def clic_vuelve():
+                raton(*circulo())
+                time.sleep(0.6)
+                ratones([(1, *circulo()), (2, *circulo())])
+                return esperar(lambda: api._mode == "window", 5), {"modo": api._mode}
+            por_clic = r.check("un clic en la burbuja abre la ventana (solo informa: mouse de mentira)", clic_vuelve, esencial=False)
+
+            def a_ventana():
+                if not por_clic:
+                    api.to_window()
+                esperar(lambda: bub()["ventana_visible"] and not bub().get("visible"), 8)
+                time.sleep(1)
+                d, despues = bub(), nivel()
+                cx, cy = P._circulo_x(api) + P.TAM / 2, api._bf[1] + P.TAM / 2
+                vx, vy, vw, vh = d["ventana"]
+                cerca = vx - 60 <= cx <= vx + vw + 60 and vy - 60 <= cy <= vy + vh + 60
+                ok = api._mode == "window" and d["ventana_visible"] and not d.get("visible") and cerca \
+                    and despues.get("size") == antes.get("size") and despues.get("level") == P.NIVEL_PIN \
+                    and not js("document.body.classList.contains('shrink')")
+                return ok, {"antes": antes, "después": despues, "burbuja": d, "círculo": [round(cx), round(cy)]}
+            r.check("volver a la ventana: mismo tamaño, al lado de la burbuja, fijada", a_ventana)
+            pantalla(salida / "pantalla-de-vuelta.png")
+            r.check("foto: de vuelta de la burbuja", lambda: foto(api._main, salida / "1b-de-vuelta.png"))
+
+            def dock():
+                api.to_bubble()
+                esperar(lambda: bub().get("visible"), 8)
+                time.sleep(1)
+                d = P.en_ui(lambda: __import__("AppKit").NSApp.delegate().applicationShouldHandleReopen_hasVisibleWindows_(
+                    __import__("AppKit").NSApp, False))
+                vuelve = esperar(lambda: api._mode == "window" and bub()["ventana_visible"], 8)
+                time.sleep(1)
+                return bool(d) and vuelve, {"modo": api._mode}
+            r.check("tocar el ícono del Dock con la burbuja a la vista vuelve a la ventana", dock)
+
+            def sin_rechazos():
+                malas = [ln for ln in P.R.ultimas(300).splitlines() if "rechazad" in ln or "cancelada" in ln or "burbuja:" in ln]
+                return not malas, malas[-10:]
+            r.check("la burbuja no tuvo llamadas rechazadas ni errores", sin_rechazos)
 
             def recorrido():
                 js("tourStart()")

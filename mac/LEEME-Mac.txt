@@ -5,8 +5,8 @@ Música y sonidos libres para tus videos, y tu propio material, ordenado en tu c
 Gratis y de código abierto (GPL v3). Es para Mac con chip Apple (M1, M2, M3, M4…)
 y macOS 12 (Monterey) o más nuevo.
 
-En Mac todavía no está la burbuja ni se pueden arrastrar los archivos de la app a otro
-programa (para usarlos, abrí la carpeta YO-Tengo desde opciones).
+En Mac no se pueden arrastrar los archivos de la app a otro programa
+(para usarlos, abrí la carpeta YO-Tengo desde opciones).
 
 
 CÓMO INSTALARLA (una sola vez)
@@ -42,9 +42,13 @@ AL USARLA
 - La primera vez te pregunta dónde guardar todo. Viene propuesta Música > YO-Tengo.
 - Si la Mac pregunta si YO-Tengo puede usar algo (una carpeta como Descargas o Documentos,
   o la red local), tocá "Permitir".
-- La ventana viene fijada encima de las demás: para soltarla, tocá el pin (arriba).
-- Para minimizarla, tocá la rayita de arriba o la tecla Esc. Vuelve tocando YO-Tengo en el Dock
-  (el ícono de la app o la ventanita que queda a la derecha del Dock).
+- La ventana y la burbuja vienen fijadas encima de las demás: para soltarlas, tocá el pin (arriba).
+- La burbuja: con el botón de achicar (arriba) o la tecla Esc, la ventana se vuelve una burbuja
+  chiquita, abajo a la derecha. Si copiás un link de un video, se enciende: pasá el mouse por encima
+  para bajarlo. Un clic en la burbuja (o en YO-Tengo en el Dock) vuelve a abrir la ventana.
+  Para moverla, mantenela apretada y deslizala: se pega al borde más cercano.
+- Si la Mac pregunta si YO-Tengo puede pegar lo que copiaste de otra app, es la burbuja mirando
+  si copiaste un link. Si decís que no, igual podés usar el botón "pegar" de la burbuja.
 - En la biblioteca, "sumar" también deja vincular una carpeta tuya: se ve donde está, sin copiarla.
 - Lo que bajás queda en tu compu. La app no tiene cuentas, publicidad ni estadísticas.
 
