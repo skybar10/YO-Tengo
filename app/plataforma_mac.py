@@ -796,6 +796,8 @@ def _circulo_x(self):
 
 def to_bubble(self):
     """Botón de achicar, Esc o minimizar: la ventana se achica hasta la burbuja y se esconde."""
+    if self._mode == "bubble":              # Esc dos veces seguidas: ya está yendo
+        return True
     if not self._accepted() or not self._base() or self._main is None or self._quitting:
         return False
     self._mode = "bubble"
@@ -1025,8 +1027,8 @@ def _on_minimized(self):
 
 def leer_solo(pb):
     """¿Se puede mirar lo copiado sin que la persona toque nada? Las Mac nuevas pueden avisar
-    "YO-Tengo quiere pegar…": si la persona dijo que no (o macOS pregunta cada vez), no se mira solo
-    y queda el botón "pegar" de la burbuja. Como mucho, el aviso sale una vez."""
+    "YO-Tengo quiere pegar…": si la persona dijo que no (o macOS pregunta cada vez), no se mira solo;
+    el link se puede soltar sobre la burbuja o pegar con ⌘V en la ventana. Como mucho, el aviso sale una vez."""
     try:
         modo = int(pb.accessBehavior())
     except Exception:
@@ -1051,7 +1053,7 @@ def _watch(self):
             if not leer_solo(pb):
                 if not avisado:
                     avisado = True
-                    M.log("portapapeles: macOS no deja mirarlo solo; queda el botón pegar")
+                    M.log("portapapeles: macOS no deja mirarlo solo")
                 continue
             vid = M.yt_id(clip_text())
             if vid and vid != self._last_clip and not self._dl.busy:
@@ -1093,6 +1095,8 @@ def guardar_tamano(api):
     hora = {"t": 0.0}
 
     def resized(width, height):
+        if api._mode != "window":            # el viaje hasta la burbuja la achica: ese tamaño no se guarda
+            return
         api._cfg["size"] = [round(width), round(height)]
         hora["t"] = t = time.monotonic()
 

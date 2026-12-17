@@ -534,11 +534,14 @@ def prueba_ventana(r):
                 d = bub()
                 x0, y0, x1, y1 = P.area()
                 lugar = [round(x1 - P.TAM + P.FUERA - (P.ANCHO - P.TAM)), round(y0 - P.FUERA)]
+                guardado = json.loads(M.CFG_FILE.read_text(encoding="utf-8")).get("size")
                 ok = api._mode == "bubble" and d.get("visible") and not d["ventana_visible"] \
+                    and guardado in (None, list(antes.get("size") or ())) \
                     and d.get("nivel") == P.NIVEL_PIN and d.get("cuadro") == lugar + [P.ANCHO, P.TAM] \
                     and d.get("deja_pasar") is True and d.get("clase") == "YTBurbuja" and not d.get("foco") \
                     and api._dir == "l" and api._before is not None
-                return ok, {"burbuja": d, "esperado": lugar, "lado": api._dir, "viajó": api._before is not None}
+                return ok, {"burbuja": d, "esperado": lugar, "lado": api._dir, "viajó": api._before is not None,
+                            "tamaño guardado": guardado}
             r.check("Esc: la ventana viaja hasta la burbuja; aparece abajo a la derecha, encima (pin) y sin foco", a_burbuja)
             pantalla(salida / "pantalla-burbuja.png")
             r.check("foto: burbuja", lambda: foto(api._bub, salida / "4-burbuja.png"))
@@ -623,15 +626,23 @@ def prueba_ventana(r):
             r.check("foto: de vuelta de la burbuja", lambda: foto(api._main, salida / "1b-de-vuelta.png"))
 
             def dock():
-                api.to_bubble()
+                # Esc dos veces seguidas (mientras viaja): tiene que volver igual
+                esc = "document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))"
+                js(esc)
+                time.sleep(0.1)
+                js(esc)
                 esperar(lambda: bub().get("visible"), 8)
                 time.sleep(1)
                 d = P.en_ui(lambda: __import__("AppKit").NSApp.delegate().applicationShouldHandleReopen_hasVisibleWindows_(
                     __import__("AppKit").NSApp, False))
                 vuelve = esperar(lambda: api._mode == "window" and bub()["ventana_visible"], 8)
                 time.sleep(1)
-                return bool(d) and vuelve, {"modo": api._mode}
-            r.check("tocar el ícono del Dock con la burbuja a la vista vuelve a la ventana", dock)
+                m = api._main.native
+                minimo = P.en_ui(lambda: [round(m.minSize().width), round(m.minSize().height)])
+                tam = nivel().get("size")
+                ok = bool(d) and vuelve and tam == antes.get("size") and minimo == list(M.WIN_MIN)
+                return ok, {"modo": api._mode, "tamaño": tam, "mínimo": minimo}
+            r.check("Esc dos veces seguidas y el ícono del Dock: vuelve a la ventana con su tamaño", dock)
 
             def sin_rechazos():
                 malas = [ln for ln in P.R.ultimas(300).splitlines() if "rechazad" in ln or "cancelada" in ln or "burbuja:" in ln]
@@ -740,6 +751,9 @@ def prueba_ventana(r):
                     and despues.get("level") == AppKit.NSStatusWindowLevel
                 return ok, {"con el cuadro abierto": info, "resultado": res, "después": despues}
             r.check("con el pin puesto, el cuadro de elegir carpeta queda delante y después vuelve a quedar fijada", dialogo)
+            # se cierra con la burbuja a la vista (como salir desde el Dock)
+            api.to_bubble()
+            time.sleep(2)
         except Exception:
             r.check("prueba de ventana", lambda: (False, traceback.format_exc()))
         finally:
@@ -748,6 +762,11 @@ def prueba_ventana(r):
     P.arrancar(despues)
     reloj.cancel()
     r.check("la app se cierra", lambda: True)
+
+    def tam_guardado():
+        t = json.loads(M.CFG_FILE.read_text(encoding="utf-8")).get("size")
+        return t is None or (t[0] >= M.WIN_MIN[0] and t[1] >= M.WIN_MIN[1]), t
+    r.check("cerrada desde la burbuja, el tamaño guardado de la ventana sigue bien", tam_guardado)
 
 
 def prueba_primera(r):

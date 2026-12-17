@@ -48,7 +48,8 @@ AL USARLA
   para bajarlo. Un clic en la burbuja (o en YO-Tengo en el Dock) vuelve a abrir la ventana.
   Para moverla, mantenela apretada y deslizala: se pega al borde más cercano.
 - Si la Mac pregunta si YO-Tengo puede pegar lo que copiaste de otra app, es la burbuja mirando
-  si copiaste un link. Si decís que no, igual podés usar el botón "pegar" de la burbuja.
+  si copiaste un link. Si decís que no, la burbuja ya no se enciende sola: soltá el link sobre
+  la burbuja, o pegalo (Comando + V) en la pestaña del link de la ventana.
 - En la biblioteca, "sumar" también deja vincular una carpeta tuya: se ve donde está, sin copiarla.
 - Lo que bajás queda en tu compu. La app no tiene cuentas, publicidad ni estadísticas.
 
