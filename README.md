@@ -6,6 +6,10 @@ Música y sonidos libres para tus videos, y tu propio material, ordenado en tu c
 
 Siempre baja la última versión. Windows 10 y 11.
 
+### [⬇ Descargar para Mac (versión de prueba)](https://github.com/skybar10/YO-Tengo/releases/download/mac-2.1.0-prueba1/YO-Tengo-mac.dmg)
+
+Versión 2.1.0 para Mac con chip Apple (M1, M2, M3, M4…) y macOS 12 o más nuevo. Todavía es una prueba: [cómo instalarla y qué tiene](https://github.com/skybar10/YO-Tengo/releases/tag/mac-2.1.0-prueba1).
+
 App de escritorio para Windows 10 y 11. Gratis, sin cuentas, sin publicidad y sin estadísticas. Creada por **Ni_cO**.
 
 *Free Windows desktop app (Spanish UI) to find, preview and organize Creative Commons and public domain music and sounds, plus your own material. GPL v3.*
