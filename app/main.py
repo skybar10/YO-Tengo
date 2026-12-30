@@ -27,7 +27,7 @@ import firma_publica
 import library as L
 import pgpverify
 
-VERSION = "2.1.0"
+VERSION = "2.2.0"
 AUTHOR = "Ni_cO"
 TIP_AFTER = 10                   # descargas antes del único aviso de "apoyar"
 APP_NAME = "YO-Tengo"
@@ -1249,6 +1249,10 @@ def check_ytdlp():
     """Al arrancar: si una actualización quedó a medias, vuelve a la versión anterior;
     si la actual funciona, borra la copia de respaldo."""
     cur, old = BIN / "yt-dlp", BIN / "yt-dlp.old"
+    if "link" not in mods_read():             # sin link no hay nada que cuidar: se termina de limpiar lo que haya quedado
+        if FROZEN:
+            link_clean()
+        return
     try:
         if not cur.exists() and old.exists():
             old.rename(cur)
@@ -1313,22 +1317,24 @@ def file_sha(path):
     return h.hexdigest()
 
 
-def app_fetch(v, progress, stop):
-    """Baja el instalador de la versión v y lo comprueba. Devuelve (ruta, huella); si algo no cierra, lanza un error."""
+def app_fetch(v, progress, stop, name=SETUP_NAME):
+    """Baja un instalador de la versión v (el completo o el de un módulo) y lo comprueba.
+    Devuelve (ruta, huella); si algo no cierra, lanza un error."""
     base = f"{APP_RELEASES}/download/v{v}"
-    with http(f"{base}/SHA256.txt") as r:
+    sums = "SHA256.txt" if name == SETUP_NAME else MOD_SUMS
+    with http(f"{base}/{sums}") as r:
         text = read_capped(r, 4096)
-    with http(f"{base}/SHA256.txt.firma") as r:
+    with http(f"{base}/{sums}.firma") as r:
         sig = bytes.fromhex(read_capped(r, 1024).decode("ascii").strip())
-    want = app_signed_sha(text, sig, v)
+    want = app_signed_sha(text, sig, v) if name == SETUP_NAME else mod_signed_sha(text, sig, v, name)
     if not want:
         raise ValueError("firma")
     UPD_DIR.mkdir(parents=True, exist_ok=True)
-    dest = UPD_DIR / f"YoTengo-Setup-{v}.exe"
-    part = UPD_DIR / f"YoTengo-Setup-{v}.part"
+    dest = UPD_DIR / f"{name[:-4]}-{v}.exe"
+    part = UPD_DIR / f"{name[:-4]}-{v}.part"
     try:
         h, size = hashlib.sha256(), 0
-        with http(f"{base}/{SETUP_NAME}", 60) as r, open(part, "wb") as f:
+        with http(f"{base}/{name}", 60) as r, open(part, "wb") as f:
             total = int(r.headers.get("Content-Length") or 0)
             if total > UPD_MAX:
                 raise ValueError("grande")
@@ -1349,6 +1355,78 @@ def app_fetch(v, progress, stop):
         part.unlink(missing_ok=True)
 
 
+def run_setup(f, sha):
+    """Corre un instalador ya comprobado: solo la barra de progreso, y al terminar reabre la app."""
+    if file_sha(f) != sha:
+        raise ValueError("huella")
+    subprocess.Popen([str(f), "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/reabrir=1"],
+                     cwd=str(UPD_DIR), close_fds=True,
+                     # la app que reabre el instalador no hereda el entorno de esta (PyInstaller)
+                     env={**{k: v for k, v in os.environ.items() if not k.startswith(("_PYI", "_MEIPASS"))},
+                          "PYINSTALLER_RESET_ENVIRONMENT": "1"},
+                     creationflags=0x00000008 | 0x00000200)   # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+
+
+# ---------------------------------------------------------------- módulos (2.2)
+# Una sola app con tres módulos que se prenden y apagan: música libre, sonidos y link. Cada módulo instalado
+# tiene una marca (un archivo) en la carpeta "modulos" de la app; las pone el instalador o la app.
+# Sin ninguna marca (una instalación anterior a la 2.2) están los tres.
+# Música y sonidos son código que ya está en la app. Link trae programas aparte (yt-dlp y deno): si faltan,
+# se baja su instalador, de la misma versión que esta app y con la misma firma que las actualizaciones.
+MODS = {"free": "musica", "snd": "sonidos", "link": "link"}      # módulo -> nombre de su marca
+MOD_DIR = (BASE if FROZEN else CFG_FILE.parent) / "modulos"
+MOD_SUMS = "MODULOS.txt"
+LINK_SETUP = "YoTengo-Link.exe"
+
+
+def mods_read():
+    return {k for k, f in MODS.items() if (MOD_DIR / f).is_file()} or set(MODS)
+
+
+def mods_write(mods):
+    MOD_DIR.mkdir(parents=True, exist_ok=True)
+    for k in mods:                            # primero se suman y después se sacan: nunca queda sin ninguna
+        (MOD_DIR / MODS[k]).touch()
+    for k in MODS.keys() - mods:
+        (MOD_DIR / MODS[k]).unlink(missing_ok=True)
+
+
+def mod_signed_sha(text, sig, v, name):
+    """La huella del instalador de un módulo, solo si la lista está firmada por Ni_cO y es de esta versión."""
+    if not ed25519.verify(bytes.fromhex(firma_publica.PUBLICA), text, sig):
+        return None
+    lines = text.decode("utf-8", "replace").split("\n")
+    if lines[0] != f"YO-Tengo {v} modulos" or lines[-1] != "":
+        return None
+    for ln in lines[1:-1]:
+        m = re.fullmatch(r"([0-9a-f]{64})  " + re.escape(name), ln)
+        if m:
+            return m.group(1)
+    return None
+
+
+def link_files():
+    return YTDLP.is_file() and DENO.is_file()
+
+
+def link_clean():
+    """Borra los programas de link (unos 134 MB). False si yt-dlp está en uso: en ese caso no toca nada."""
+    out = BIN / "yt-dlp.fuera"
+    shutil.rmtree(out, ignore_errors=True)
+    try:
+        if YTDLP.parent.exists():
+            YTDLP.parent.rename(out)          # mudarla primero: o sale entera o no sale
+    except OSError:
+        return False
+    for d in (out, BIN / "yt-dlp.old", BIN / "yt-dlp.new"):
+        shutil.rmtree(d, ignore_errors=True)
+    try:
+        DENO.unlink(missing_ok=True)
+    except OSError:
+        pass                                  # se termina de borrar al abrir de nuevo
+    return True
+
+
 # ---------------------------------------------------------------- app
 # La interfaz de cada ventana solo puede llamar estas funciones (ver harden_webview).
 MAIN_CALLS = {"info", "download", "open_folder", "choose_folder", "update", "close",
@@ -1360,7 +1438,7 @@ MAIN_CALLS = {"info", "download", "open_folder", "choose_folder", "update", "clo
               "lib_list", "lib_edit", "lib_show", "lib_add_pick", "lib_add_drop", "lib_add", "lib_trash",
               "base_pick", "base_set", "base_change", "fs_clip", "fs_clip_connect", "fs_copy", "fs_register",
               "tour_start", "tour_end", "upd_check", "upd_get", "upd_cancel", "upd_install", "upd_skip", "upd_page",
-              "lib_link_pick", "lib_unlink", "lib_linked"}
+              "lib_link_pick", "lib_unlink", "lib_linked", "mod_add", "mod_remove", "mod_cancel", "mod_order"}
 BUB_CALLS = {"info", "paste", "bub_download", "open_folder", "bub_open", "bub_inside", "bub_press", "bub_music"}
 FAV_MAX_TRACKS, FAV_MAX_ALBUMS, BATCH_MAX = 2000, 500, 1000
 SFAV_MAX = 2000
@@ -1401,6 +1479,11 @@ class Api:
         self._move_done = None   # aviso de la última mudanza, por si la ventana no lo vio
         self._upd = {"phase": None, "p": 0}   # actualización de la app: None, "get" (bajando), "ready", "fail"
         self._upd_stop = False
+        self._mods = mods_read()              # módulos prendidos
+        if self._cfg.get("mod_order") != self._mod_list():
+            self._mod_order_save()            # así, lo que se sume después (también con un instalador) queda al final
+        self._mod = {"phase": None, "p": 0}   # sumar link: None, "get" (bajando), "wait" (espera otra descarga), "install", "fail"
+        self._mod_stop = False
         # viene de una versión anterior (ya había aceptado una licencia): sus carpetas viejas se ofrecen.
         # Se decide al abrir: alguien nuevo acepta la licencia antes de elegir carpeta y no tiene nada viejo.
         self._upgrader = "terms" in self._cfg
@@ -1665,7 +1748,7 @@ class Api:
             items = self._ia_items(pairs, fmt, norm)
             return {**base, "source": "ia", "items": items} if items else "nada"
         vid = str(job.get("id") or "")
-        if not YT_ID.fullmatch(vid):
+        if not YT_ID.fullmatch(vid) or "link" not in self._mods:
             return None
         frags = None
         if job.get("frags"):
@@ -1882,7 +1965,12 @@ class Api:
             self.to_bubble()
 
     def state(self):
-        return {"version": VERSION, "author": AUTHOR, "folder": nice(self._folder()), "glass": self._glass,
+        new = self._cfg.pop("mod_open", None)  # recién se reabrió por sumar un módulo: se muestra (o se avisa que no quedó)
+        if new:
+            save_cfg(self._cfg)
+        return {"mods": self._mod_list(), "mod": dict(self._mod),
+                "mod_new": new if new in self._mods else None, "mod_miss": bool(new) and new not in self._mods,
+                "version": VERSION, "author": AUTHOR, "folder": nice(self._folder()), "glass": self._glass,
                 "fmt": self._fmt(), "lfmt": self._lfmt(), "norm": bool(self._cfg.get("norm")), "terms": self._accepted(),
                 "theme": "dark" if self._dark() else "light",
                 "bub_top": bool(self._cfg.get("bub_top")), "bub_return": bool(self._cfg.get("bub_return", False)), "pin": bool(self._cfg.get("pin", True)),
@@ -1903,6 +1991,8 @@ class Api:
                 "moving": self._moving, "move_done": self._move_done}
 
     def info(self, url):
+        if "link" not in self._mods:
+            return {"ok": False, "error": "el módulo link no está instalado."}
         return fetch_info(str(url or "")[:300])
 
     def download(self, job):
@@ -2125,7 +2215,7 @@ class Api:
     def link_audio(self, vid):
         """Dirección del audio de un video, para escucharlo en la app antes de bajarlo."""
         vid = str(vid or "")
-        if not YT_ID.fullmatch(vid) or not YTDLP.exists():
+        if not YT_ID.fullmatch(vid) or "link" not in self._mods or not YTDLP.exists():
             return {"ok": False}
         try:
             p = popen(["--no-playlist", "--no-warnings", "-f", "bestaudio[ext=m4a]/bestaudio", "--get-url",
@@ -2697,7 +2787,7 @@ class Api:
             save_cfg(self._cfg)
         def clean():                          # el instalador que reabrió la app ya terminó; no se toca una descarga en curso
             time.sleep(30)
-            if self._upd["phase"] is None and not self._quitting:
+            if self._upd["phase"] is None and self._mod["phase"] is None and not self._quitting:
                 shutil.rmtree(UPD_DIR, ignore_errors=True)
         threading.Thread(target=clean, daemon=True).start()
         today = time.strftime("%Y-%m-%d")
@@ -2779,18 +2869,13 @@ class Api:
 
     def upd_install(self):
         """Cierra la app y corre el instalador ya comprobado: solo la barra de progreso, y reabre la app."""
-        if self._dl.busy or self._moving:
+        if self._dl.busy or self._moving or self._mod["phase"] in ("get", "wait", "install"):
             return {"ok": False, "msg": "esperá a que termine lo que se está haciendo."}
         f, r = self._upd_ready_file()
         try:
-            if not f or file_sha(f) != r.get("sha"):
-                raise ValueError("huella")
-            subprocess.Popen([str(f), "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/reabrir=1"],
-                             cwd=str(UPD_DIR), close_fds=True,
-                             # la app que reabre el instalador no hereda el entorno de esta (PyInstaller)
-                             env={**{k: v for k, v in os.environ.items() if not k.startswith(("_PYI", "_MEIPASS"))},
-                                  "PYINSTALLER_RESET_ENVIRONMENT": "1"},
-                             creationflags=0x00000008 | 0x00000200)   # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+            if not f:
+                raise ValueError("falta")
+            run_setup(f, r.get("sha"))
         except Exception as e:
             log("no se pudo instalar la actualización:", e)
             self._cfg.pop("upd_file", None)
@@ -2800,7 +2885,113 @@ class Api:
         threading.Timer(0.3, self._quit).start()
         return {"ok": True}
 
+    # -- módulos (2.2)
+    def _mod_list(self):
+        """Los módulos prendidos, en el orden de las pestañas; los que no estaban en la lista van al final."""
+        o = self._cfg.get("mod_order")
+        o = [k for k in o if isinstance(k, str) and k in MODS] if isinstance(o, list) else []
+        return [k for k in dict.fromkeys([*o, *MODS]) if k in self._mods]
+
+    def _mod_order_save(self):
+        self._cfg["mod_order"] = self._mod_list()
+        save_cfg(self._cfg)
+
+    def _mod_state(self, msg=None):
+        return {"ok": msg is None, "msg": msg or "", "mods": self._mod_list(), "mod": dict(self._mod)}
+
+    def _mod_push(self, **kw):
+        self._mod.update(kw)
+        self._js(self._main, "mod", dict(self._mod))
+
+    def _mod_set(self, mods):
+        try:
+            mods_write(mods)
+        except OSError:
+            return self._mod_state("no se pudo guardar el cambio.")
+        self._mods = set(mods)
+        self._mod_order_save()
+        self._js(self._bub, "link", "link" in self._mods)
+        return self._mod_state()
+
+    def mod_add(self, k):
+        """Botón "+": música y sonidos aparecen al instante; link, si faltan sus programas, se baja y se instala."""
+        k = str(k or "")
+        if k not in MODS or k in self._mods:
+            return self._mod_state()
+        if k != "link" or link_files():
+            return self._mod_set(self._mods | {k})
+        if self._mod["phase"] in ("get", "wait", "install"):
+            return self._mod_state()
+        if self._upd["phase"] == "get":
+            return self._mod_state("esperá a que termine de bajar la actualización.")
+        self._mod_stop = False
+        self._mod.update(phase="get", p=0)
+        threading.Thread(target=self._mod_get, daemon=True).start()
+        return self._mod_state()
+
+    def _mod_get(self):
+        def stop():
+            return self._mod_stop or self._quitting
+
+        def progress(size, total):
+            p = int(size * 100 / total) if total else 0
+            if p != self._mod["p"]:
+                self._mod_push(p=p)
+        try:
+            f, sha = app_fetch(VERSION, progress, stop, LINK_SETUP)
+            while self._dl.busy or self._moving:      # no se corta una descarga ni una mudanza en curso
+                if self._mod["phase"] != "wait":
+                    self._mod_push(phase="wait", p=100)
+                time.sleep(0.3)
+                if stop():
+                    raise UpdCancel()
+            if stop():
+                raise UpdCancel()
+            self._mod_push(phase="install", p=100)
+            self._cfg["mod_open"] = "link"
+            save_cfg(self._cfg)
+            run_setup(f, sha)
+        except UpdCancel:
+            self._mod_push(phase=None, p=0)
+            return
+        except Exception as e:
+            log("no se pudo sumar link:", e)
+            if self._cfg.pop("mod_open", None):
+                save_cfg(self._cfg)
+            self._mod_push(phase="fail", p=0)
+            return
+        threading.Timer(0.3, self._quit).start()
+
+    def mod_order(self, order):
+        """El orden de las pestañas, al arrastrarlas. La app abre en la primera."""
+        if isinstance(order, list) and all(isinstance(k, str) for k in order) and set(order) == self._mods \
+                and len(order) == len(self._mods):
+            self._cfg["mod_order"] = list(order)
+            save_cfg(self._cfg)
+        return self._mod_state()
+
+    def mod_cancel(self):
+        self._mod_stop = True
+        if self._mod["phase"] == "fail":
+            self._mod.update(phase=None, p=0)
+        return self._mod_state()
+
+    def mod_remove(self, k):
+        """Saca un módulo (la × al editar las pestañas). Los archivos y la biblioteca no se tocan; siempre queda uno."""
+        k = str(k or "")
+        if k not in self._mods:
+            return self._mod_state()
+        if len(self._mods) < 2:
+            return self._mod_state("tiene que quedar al menos un módulo.")
+        if self._dl.busy or self._moving:
+            return self._mod_state("esperá a que termine lo que se está haciendo.")
+        if k == "link" and FROZEN and not link_clean():      # en desarrollo no se borra bin\ del proyecto
+            return self._mod_state("link se está usando. probá de nuevo en un momento.")
+        return self._mod_set(self._mods - {k})
+
     def update(self):
+        if "link" not in self._mods:
+            return {"ok": False, "msg": "el módulo link no está instalado."}
         if self._dl.busy:
             return {"ok": False, "msg": "esperá a que termine la descarga."}
         return update_ytdlp()
@@ -2934,6 +3125,7 @@ class Api:
 
     def _sync_bubble(self):
         self._js(self._bub, "theme", "dark" if self._dark() else "light")
+        self._js(self._bub, "link", "link" in self._mods)
         self._js(self._bub, "music", self._music)
         self._js(self._bub, "ring", self._ring)
 
@@ -3125,7 +3317,9 @@ class Api:
                     topmost = False
                 user32.SetWindowPos(hw, HWND_BOTTOM, 0, 0, 0, 0, flags)
             now = user32.GetClipboardSequenceNumber()
-            if now != seq:
+            if "link" not in self._mods:              # sin link, el portapapeles no se mira
+                seq = now
+            elif now != seq:
                 seq = now
                 vid = yt_id(clip_text())
                 if vid and vid != self._last_clip and not self._dl.busy:

@@ -2,6 +2,22 @@
 
 Música y sonidos libres para tus videos, y tu propio material, ordenado en tu compu.
 
+### [⬇ Descargar para Windows](https://github.com/skybar10/YO-Tengo/releases/latest/download/YoTengo-Setup.exe)
+
+La app completa. Siempre baja la última versión. Windows 10 y 11.
+
+¿Querés una sola parte? Bajá solo ese módulo:
+
+- [⬇ YO-Tengo Link](https://github.com/skybar10/YO-Tengo/releases/latest/download/YoTengo-Link.exe)
+- [⬇ YO-Tengo Sonidos](https://github.com/skybar10/YO-Tengo/releases/latest/download/YoTengo-Sonidos.exe)
+- [⬇ YO-Tengo Música libre](https://github.com/skybar10/YO-Tengo/releases/latest/download/YoTengo-Musica-libre.exe)
+
+Los módulos se suman a la misma app: podés instalar otro después, o agregarlo desde adentro con el botón **+**.
+
+### [⬇ Descargar para Mac (versión de prueba)](https://github.com/skybar10/YO-Tengo/releases/download/mac-2.1.0-prueba1/YO-Tengo-mac.dmg)
+
+Versión 2.1.0 para Mac con chip Apple (M1, M2, M3, M4…) y macOS 12 o más nuevo. Todavía es una prueba: [cómo instalarla y qué tiene](https://github.com/skybar10/YO-Tengo/releases/tag/mac-2.1.0-prueba1).
+
 App de escritorio para Windows 10 y 11. Gratis, sin cuentas, sin publicidad y sin estadísticas. Creada por **Ni_cO**.
 
 *Free Windows desktop app (Spanish UI) to find, preview and organize Creative Commons and public domain music and sounds, plus your own material. GPL v3.*
@@ -15,7 +31,7 @@ App de escritorio para Windows 10 y 11. Gratis, sin cuentas, sin publicidad y si
 
 ## Instalar
 
-1. Bajá `YoTengo-Setup.exe` desde [Releases](https://github.com/skybar10/YO-Tengo/releases). Ese es el único lugar oficial.
+1. Bajá `YoTengo-Setup.exe` (o el módulo que quieras) desde [Releases](https://github.com/skybar10/YO-Tengo/releases). Ese es el único lugar oficial.
 2. Windows va a mostrar "Editor desconocido", porque la app no tiene una firma digital paga. Para seguir: **Más información → Ejecutar de todas formas**.
 3. Si querés comprobar que el archivo es el original, compará su SHA-256 con el que figura en la versión:
    ```powershell
@@ -58,7 +74,7 @@ Los programas de terceros no están en el repositorio. Van en `bin\`:
 | `bin\ffmpeg\` | `ffmpeg.exe`, `ffprobe.exe` y las DLL de [FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases), variante `win64-lgpl-shared` | 9.1 |
 | `bin\deno.exe` | [deno](https://github.com/denoland/deno/releases) | 2.9.8 |
 
-Con eso listo, `installer.iss` arma el instalador en `out\`.
+Con eso listo, `python tools\instaladores.py` arma en `out\` los cuatro instaladores: el completo y uno por módulo. Los cuatro salen de `installer.iss`.
 
 ### Versiones nuevas
 
@@ -71,7 +87,7 @@ La app busca sola, una vez por día, la última versión publicada en Releases y
 | `app/pgpverify.py` | verificación de la firma al actualizar yt-dlp |
 | `app/ui/` | la interfaz (HTML y JavaScript) |
 | `app/ed25519.py`, `app/firma_publica.py` | comprobación de la firma de cada versión nueva |
-| `tools/` | íconos, códigos QR, escaneo de datos personales, clave de firma y publicación de versiones |
+| `tools/` | íconos, códigos QR, escaneo de datos personales, clave de firma, instaladores y publicación de versiones |
 
 ## Licencia
 

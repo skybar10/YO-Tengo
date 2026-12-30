@@ -227,6 +227,34 @@ def prueba_codigo(r):
             M.CFG_FILE = cfg
     r.check("api de la ventana (pin puesto si no hay nada guardado; burbuja de Mac)", api)
 
+    def modulos():
+        cfg, mod = M.CFG_FILE, M.MOD_DIR
+        dentro = P.APOYO in mod.parents
+        M.CFG_FILE, M.MOD_DIR = tmp / "cfg3" / "config.json", tmp / "cfg3" / "modulos"
+        try:
+            a = M.Api()
+            pasos = {"de entrada": a._mod_list(), "marcas en la carpeta de la app": dentro}
+            pasos["orden"] = a.mod_order(["snd", "link", "free"])["mods"]
+            pasos["sin link"] = a.mod_remove("link")
+            pasos["programas"] = M.YTDLP.is_file() and M.DENO.is_file()
+            M.check_ytdlp()                                   # al abrir sin link tampoco se borran
+            pasos["programas al abrir"] = M.YTDLP.is_file() and M.DENO.is_file()
+            pasos["info sin link"] = a.info("https://www.youtube.com/watch?v=dQw4w9WgXcQ").get("ok")
+            pasos["al reabrir"] = M.Api()._mod_list()
+            pasos["con link"] = a.mod_add("link")
+            a.mod_remove("link")
+            a.mod_remove("free")
+            pasos["el último no se saca"] = a.mod_remove("snd")
+            ok = dentro and pasos["de entrada"] == ["free", "snd", "link"] and pasos["orden"] == ["snd", "link", "free"] \
+                and pasos["sin link"]["ok"] and pasos["programas"] and pasos["programas al abrir"] \
+                and pasos["info sin link"] is False and pasos["al reabrir"] == ["snd", "free"] \
+                and pasos["con link"]["mods"] == ["snd", "free", "link"] and pasos["con link"]["mod"]["phase"] is None \
+                and pasos["el último no se saca"]["ok"] is False and a._mod_list() == ["snd"]
+            return ok, pasos
+        finally:
+            M.CFG_FILE, M.MOD_DIR = cfg, mod
+    r.check("módulos: sacar, sumar y ordenar; link vuelve al instante y sus programas no se borran", modulos)
+
     def licencia():
         cfg = M.CFG_FILE
         M.CFG_FILE = tmp / "cfg2" / "config.json"
@@ -365,7 +393,7 @@ def prueba_ventana(r):
                                       "seen_ver": M.VERSION, "tip_seen": True, "mac_aviso": True,
                                       "extra": [[str(vinc), "music"]]}), encoding="utf-8")
     salida = r.salida
-    reloj = threading.Timer(330, lambda: os._exit(3))       # si algo se cuelga, la prueba no queda abierta
+    reloj = threading.Timer(390, lambda: os._exit(3))       # si algo se cuelga, la prueba no queda abierta
     reloj.daemon = True
     reloj.start()
 
@@ -388,11 +416,13 @@ def prueba_ventana(r):
                        "toBubTit:document.getElementById('toBub').title,"
                        "grips:[...document.querySelectorAll('.grip')].every(g=>getComputedStyle(g).display==='none'),"
                        "actualizar:getComputedStyle(document.querySelector('.acc[data-k=upd]')).display,"
-                       "recorrido:TOUR.length,paso3:TOUR[2].t,pin:document.getElementById('pin').title,"
+                       "recorrido:tourSteps().length,paso3:tourSteps().find(s=>s.tab==='snd'&&!s.tabs).t,"
+                       "arrastre:/tWait\\(1200\\)/.test(String(tDrag)),boot:document.body.classList.contains('boot'),pin:document.getElementById('pin').title,"
                        "novedades:news.map(x=>x.textContent).join(' | '),iconos:news.every(x=>x.querySelector('.ic svg')),"
                        "solid:document.body.classList.contains('solid')}})()")
                 ok = d["mac"] and d["toBub"] != "none" and d["iconos"] and "burbuja" in d["toBubTit"] and d["grips"] \
                     and d["actualizar"] == "none" and d["recorrido"] == 5 and "arrastra" not in d["paso3"] \
+                    and d["arrastre"] and not d["boot"] \
                     and "burbuja" in d["pin"] and "se actualiza sola" not in d["novedades"] and d["solid"]
                 return ok, d
             r.check("se esconde lo que en Mac no está (actualizador, arrastrar afuera); la burbuja está", escondido)
@@ -643,6 +673,77 @@ def prueba_ventana(r):
                 ok = bool(d) and vuelve and tam == antes.get("size") and minimo == list(M.WIN_MIN)
                 return ok, {"modo": api._mode, "tamaño": tam, "mínimo": minimo}
             r.check("Esc dos veces seguidas y el ícono del Dock: vuelve a la ventana con su tamaño", dock)
+
+            def en_pantalla(sel):
+                """Centro de algo de la ventana, en coordenadas de la pantalla (desde arriba a la izquierda)."""
+                x, y = js("(()=>{const q=document.querySelector(%s).getBoundingClientRect();"
+                          "return [q.left+q.width/2,q.top+q.height/2]})()" % json.dumps(sel))
+                alto = P.en_ui(lambda: __import__("AppKit").NSScreen.screens()[0].frame().size.height)
+                vx, vy, vw, vh = bub()["ventana"]
+                return vx + x, alto - (vy + vh) + y
+
+            def pestanas():
+                """Editar las pestañas y arrastrar la primera hasta el final, con el mouse (eventos de macOS)."""
+                js("document.getElementById('modEdit').click()")
+                time.sleep(0.6)
+                foto(api._main, salida / "5-editar-pestanas.png")
+                lugar = nivel().get("pos")
+                (x0, y0), (x1, _) = en_pantalla("#tabFree"), en_pantalla("#tabLink")
+                raton(x0, y0)
+                time.sleep(0.4)
+                ratones([(1, x0, y0)] + [(6, x0 + (x1 - x0) * k / 12, y0) for k in range(1, 13)] + [(2, x1, y0)])
+                orden = ["snd", "link", "free"]
+                cambio = esperar(lambda: api._mod_list() == orden, 5)
+                time.sleep(0.5)
+                guardado = json.loads(M.CFG_FILE.read_text(encoding="utf-8")).get("mod_order")
+                foto(api._main, salida / "5b-pestanas-movidas.png")
+                despues = nivel().get("pos")
+                raton(30, 30)
+                return cambio and guardado == orden and js("mods.join()") == ",".join(orden) and despues == lugar, \
+                    {"orden": api._mod_list(), "guardado": guardado, "ventana antes": lugar, "ventana después": despues}
+            r.check("arrastrar una pestaña la cambia de lugar y no mueve la ventana", pestanas)
+
+            def sacar_link():
+                js("setEdit(true)")
+                js("document.querySelector('#tabLink .rm').click()")
+                time.sleep(0.5)
+                txt = js("document.getElementById('pop').textContent")
+                foto(api._main, salida / "5c-sacar-link.png")
+                js("document.querySelector('#pop .mi').click()")
+                fuera = esperar(lambda: "link" not in api._mods and js("document.getElementById('tabLink').hidden") is True, 5)
+                js("setEdit(false)")
+                time.sleep(0.5)
+                foto(api._main, salida / "5d-sin-link.png")
+                mas = js("!document.getElementById('modAdd').hidden")
+                programas = M.YTDLP.is_file() and M.DENO.is_file()
+                api.to_bubble()
+                esperar(lambda: bub().get("visible"), 10)
+                bjs("app.reset()")
+                P.clip_set("https://www.youtube.com/watch?v=jNQXAC9IVRw")
+                time.sleep(2.5)
+                hot = bjs("document.getElementById('circ').classList.contains('hot')")
+                api.to_window()
+                esperar(lambda: api._mode == "window" and bub()["ventana_visible"], 8)
+                time.sleep(1)
+                ok = fuera and mas is True and programas and hot is False and api._last_clip != "jNQXAC9IVRw" \
+                    and "MB" not in txt and "sacar link" in txt
+                return ok, {"menú": txt, "se fue": fuera, "botón +": mas, "programas": programas, "burbuja encendida": hot}
+            r.check("sacar link: quedan sus programas y la burbuja ya no mira lo que se copia", sacar_link)
+
+            def sumar_link():
+                js("document.getElementById('modAdd').click()")
+                time.sleep(0.5)
+                txt = js("document.getElementById('pop').textContent")
+                foto(api._main, salida / "5e-sumar-link.png")
+                js("document.querySelector('#pop .mi').click()")
+                volvio = esperar(lambda: "link" in api._mods and js("tab") == "link", 5)
+                orden, fase, bajado = api._mod_list(), api._mod["phase"], M.UPD_DIR.exists()
+                js("modOrder(['free','snd','link']);showTab('free')")      # como al principio, para lo que sigue
+                esperar(lambda: api._mod_list() == ["free", "snd", "link"], 5)
+                ok = volvio and orden == ["snd", "free", "link"] and fase is None and not bajado and "MB" not in txt \
+                    and "vuelve a abrir" not in txt and js("mods.join()") == "free,snd,link"
+                return ok, {"menú": txt, "orden": orden, "fase": fase, "bajó algo": bajado}
+            r.check("sumar link desde el +: vuelve al instante, al final y sin bajar nada", sumar_link)
 
             def sin_rechazos():
                 malas = [ln for ln in P.R.ultimas(300).splitlines() if "rechazad" in ln or "cancelada" in ln or "burbuja:" in ln]

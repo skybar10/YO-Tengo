@@ -1,4 +1,4 @@
-YO-Tengo 2.1.0 · Ni_cO
+YO-Tengo 2.2.0 · Ni_cO
 ======================
 
 Música libre y tu propio material, en tu compu.
@@ -8,6 +8,30 @@ CC0 o BY sirve para un video que monetizás; uno NC, no).
 
 
 CÓMO SE USA
+
+Módulos
+  YO-Tengo es una sola app con tres módulos: música libre, sonidos y link.
+  Cada uno se puede bajar por separado, o los tres juntos:
+      YoTengo-Musica-libre.exe    YoTengo-Sonidos.exe
+      YoTengo-Link.exe            YoTengo-Setup.exe (el completo)
+  Si ya tenés uno y bajás otro, se suma a la misma app: no se abre aparte ni
+  saca lo que ya estaba. Instalada, siempre se llama YO-Tengo.
+  - Sumar desde la app: el + al final de las pestañas muestra los módulos
+    que te faltan (con los tres, no aparece). Música libre y sonidos
+    aparecen al instante. Link baja unos 93 MB de GitHub, comprueba la
+    firma de Ni_cO, se instala y la app se vuelve a abrir sola.
+    Lo que sumás queda al final.
+  - Sacar y ordenar: el lápiz, al lado de las pestañas. Mientras editás,
+    cada pestaña tiene una × para sacarla y se arrastra para cambiarla de
+    lugar. Terminás con el tilde, con Esc o tocando afuera. La app se
+    acuerda del orden y abre siempre en la primera pestaña.
+    Tus archivos y tu biblioteca no se tocan, y siempre queda al menos un
+    módulo (con uno solo no hay lápiz). Sacar link pide confirmación, porque
+    borra también sus programas (134 MB); si lo querés de nuevo, se vuelven
+    a bajar.
+  - La biblioteca, el reproductor, la burbuja y las opciones están siempre.
+  Lo que sigue describe la app con los tres. Con menos, la bienvenida, el
+  recorrido y las opciones muestran solo lo que tenés.
 
 La primera vez
   Al abrir la app por primera vez aparecen, una por vez: la licencia, de
@@ -21,8 +45,8 @@ La primera vez
   Si Windows tiene "reducir animaciones", se ven quietas.
 
 Recorrido (1 minuto)
-  Cinco pasos sobre la ventana, sin textos largos: un cursor toca y un
-  globito dice qué hace. Las pestañas; un tema (escuchar, guardar,
+  Cinco pasos (menos, si no tenés los tres módulos) sobre la ventana, sin
+  textos largos: un cursor toca y un globito dice qué hace. Las pestañas; un tema (escuchar, guardar,
   descargar y ⋯); sonidos (toca la pestaña, busca un whoosh, lo escucha,
   lo guarda, lo baja y lo arrastra a tu editor); link (toca la pestaña,
   pega un link y baja); y tu biblioteca, todos tus archivos en un solo
@@ -210,8 +234,8 @@ Burbuja
   el escritorio, encima de tus ventanas (sin el pin, debajo).
   - Si está sonando música, los arcos se ponen rojos. Pasá el mouse: ves el
     tema y lo manejás (⊕, anterior, pausa, siguiente).
-  - Copiá un link de un video: la burbuja se enciende en rojo. Pasá el mouse
-    y ↓ baja el audio completo. También podés tocar "pegar" o soltarle un
+  - Con el módulo link: copiá un link de un video y la burbuja se enciende
+    en rojo. Pasá el mouse y ↓ baja el audio completo. También podés tocar "pegar" o soltarle un
     link encima.
   - Un clic en la burbuja abre la ventana, pegada a la burbuja. La ventana
     vuelve a ser burbuja cuando la minimizás: el círculo de arriba, Esc o
@@ -233,8 +257,8 @@ Ventana
 Opciones (el engranaje, arriba en la ventana)
   Se despliega arriba de la app. Apariencia (oscuro o claro) y recorrido
   (ver) se tocan directo en su fila. Carpeta YO-Tengo (y tus carpetas
-  vinculadas), freesound y actualizaciones se abren tocando su título (y
-  se cierra la que estaba abierta); al lado del título ves cómo está.
+  vinculadas), freesound y actualizaciones se abren tocando su
+  título (y se cierra la que estaba abierta); al lado del título ves cómo está.
   Se cierra tocando afuera o con Esc.
   La primera vez que abrís una versión nueva aparecen sus novedades.
 
@@ -246,8 +270,8 @@ Versiones nuevas de YO-Tengo
     - "ahora no" la calla hasta la versión siguiente. En opciones sigue
       disponible.
   Cuando terminó de bajar: "instalar ahora" cierra la app, la instala (solo
-  ves la barra de progreso) y la vuelve a abrir con sus novedades. Tu
-  configuración, tus favoritos y tus archivos se conservan. "luego" la deja
+  ves la barra de progreso) y la vuelve a abrir con sus novedades, con los
+  mismos módulos que tenías. Tu configuración, tus favoritos y tus archivos se conservan. "luego" la deja
   guardada y la ofrece la próxima vez que abras la app.
   Antes de instalar, la app comprueba que la versión esté firmada por Ni_cO.
   Si la firma no coincide, no la instala.
@@ -289,6 +313,7 @@ Bajala solo del lugar oficial
   Para comprobar que tu instalador es el original, abrí PowerShell en la
   carpeta donde está y escribí:
       Get-FileHash .\YoTengo-Setup.exe
+  (o el nombre del instalador que bajaste)
   El resultado tiene que ser igual al código SHA-256 publicado en el lugar
   oficial.
 
@@ -300,14 +325,14 @@ PRIVACIDAD
   Internet Archive (música libre), a Freesound (si lo conectaste), al sitio
   del video que pegaste y a GitHub: una vez por día, para ver si hay una
   versión nueva de la app ("avisarme", en opciones, lo apaga), y cuando
-  tocás "actualizar". GitHub ve que alguien preguntó, pero la app no le
-  manda ningún dato tuyo.
+  tocás "actualizar" o sumás el módulo link. GitHub ve que alguien
+  preguntó, pero la app no le manda ningún dato tuyo.
 - Tus archivos quedan en tu compu. La app solo escribe, mueve o renombra
   adentro de tu carpeta YO-Tengo. Lo que dejaste en otra carpeta solo lo
   lee. "borrar originales" manda a la Papelera de reciclaje, nunca borra
   directo.
-- La burbuja mira el portapapeles solo para ver si copiaste un link de video.
-  No guarda ni envía lo que copiás, y no lee lo que copian los gestores de
+- La burbuja mira el portapapeles solo para ver si copiaste un link de video
+  (sin el módulo link, no lo mira). No guarda ni envía lo que copiás, y no lee lo que copian los gestores de
   contraseñas. Solo consulta el video cuando pasás el mouse o la tocás.
 - Con la tarjeta "conectá freesound" abierta, la app mira el portapapeles
   para encontrar tu clave. La clave no se muestra: solo sus últimos 4

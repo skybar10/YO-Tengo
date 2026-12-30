@@ -17,7 +17,7 @@ import time
 import traceback
 from pathlib import Path
 
-PRUEBA = "prueba 1"                       # cambia en cada versión de prueba publicada (va con el tag: mac-2.1.0-prueba1)
+PRUEBA = "prueba 1"                       # cambia en cada versión de prueba publicada (va con el tag: mac-2.2.0-prueba1)
 FROZEN = bool(getattr(sys, "frozen", False))
 CARPETA = Path.home() / "Library" / "Application Support" / ("YoTengo" if FROZEN else "YoTengo-dev")
 ARCHIVO = CARPETA / "registro.txt"

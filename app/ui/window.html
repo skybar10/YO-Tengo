@@ -53,6 +53,23 @@
   .tabs{flex:1;display:flex;gap:4px;padding:3px;border-radius:12px;background:var(--field);border:1px solid var(--fieldb)}
   .tabs button{flex:1;height:28px;border:0;border-radius:9px;background:none;color:var(--mut);font-size:11.5px;cursor:pointer;display:grid;place-items:center;padding:0}
   .tabs button svg{width:18px;height:18px}
+  /* "+": los módulos que faltan (2.2) */
+  .tabs .plus{flex:none;width:34px}.tabs .plus svg{width:16px;height:16px}
+  .tabs .plus:hover,.tabs .plus[aria-expanded=true]{background:var(--hover)}
+  /* editar las pestañas: arrastrarlas para ordenarlas, × para sacarlas */
+  .tabs .pen{flex:none;width:24px;opacity:.8}.tabs .pen svg{width:13px;height:13px}
+  .tabs .pen:hover{opacity:1;background:var(--hover)}
+  .tabs .rm{display:none}
+  .tabs.edit .pen{width:34px;opacity:1;color:var(--red)}.tabs.edit .pen svg{width:17px;height:17px}
+  .tabs.edit [role=tab]{position:relative;cursor:grab;touch-action:none;background:var(--btn2)}
+  .tabs.edit [role=tab][aria-selected=true]{background:var(--sel)}
+  .tabs.edit [data-tip]:hover::after{display:none}
+  .tabs.edit .rm{display:grid;place-items:center;position:absolute;right:1px;top:0;width:24px;height:28px;cursor:pointer;color:var(--mut)}
+  .tabs.edit .rm svg{width:12px;height:12px}.tabs.edit .rm:hover{color:var(--red)}
+  .tabs.drag [role=tab]{transition:transform .16s ease}
+  .tabs.drag [role=tab].held{background:var(--pop);transition:none;z-index:3;cursor:grabbing;box-shadow:0 4px 12px rgba(0,0,0,.35);color:var(--ink)}
+  /* hasta saber qué módulos hay no se dibujan las pestañas (si no, se verían un instante las que no están) */
+  body.boot .tabsrow,body.boot .bd{visibility:hidden}
   .tabs button:hover:not([aria-selected=true]){color:var(--ink)}
   .tabs button[aria-selected=true]{background:var(--sel);color:var(--ink);font-weight:600}
   /* el nombre aparece al pasar el mouse (pestañas con ícono) */
@@ -311,6 +328,7 @@
   .mi svg{width:18px;height:18px;color:var(--ic);flex:none}
   .mi.red svg{color:var(--red)}
   .mi small{margin-left:auto;padding-left:10px;font-size:10px;color:var(--mut)}
+  .mi.two small{margin-left:0;padding-left:0}
   .pop hr{border:0;border-top:1px solid var(--fieldb);margin:4px 6px}
   .dlm{padding:7px 7px 5px;width:236px}
   .dlm .l{font-size:10px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}
@@ -383,6 +401,7 @@
   /* 2.1: desplegable desde el engranaje; cada título es un acordeón (abrir uno cierra el otro) */
   .optbg{position:absolute;left:0;right:0;top:40px;bottom:0;background:rgba(0,0,0,.38);z-index:5;border-radius:0 0 8px 8px}
   .optbg[hidden]{display:none}
+  .optp::-webkit-scrollbar{width:5px}.optp::-webkit-scrollbar-thumb{background:var(--fieldb);border-radius:3px}
   .optp{position:absolute;left:10px;right:10px;top:40px;max-height:calc(100% - 92px);background:var(--pop);z-index:6;display:flex;flex-direction:column;padding:4px;border:1px solid var(--fieldb);border-radius:14px;box-shadow:0 18px 40px rgba(0,0,0,.45);overflow:auto;transform-origin:calc(100% - 70px) 0}
   .optp:not([hidden]){animation:optIn .18s ease-out}
   @keyframes optIn{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
@@ -597,7 +616,7 @@
 <script src="library.js" defer></script>
 <script src="intro.js" defer></script>
 </head>
-<body>
+<body class="boot">
 <div class="win" id="win">
   <div class="tb">
     <span class="lg pywebview-drag-region" data-logo></span><span class="nm pywebview-drag-region"></span>
@@ -613,6 +632,8 @@
       <button id="tabFree" role="tab" aria-selected="true" aria-label="música" data-tip="música" data-ic="music"></button>
       <button id="tabSnd" role="tab" aria-selected="false" aria-label="sonidos" data-tip="sonidos" data-ic="wave"></button>
       <button id="tabLink" role="tab" aria-selected="false" aria-label="link" data-tip="link" data-ic="link"></button>
+      <button id="modAdd" class="plus" aria-label="sumar un módulo" data-tip="sumar" aria-expanded="false" data-ic="plus" hidden></button>
+      <button id="modEdit" class="pen" aria-label="editar las pestañas" data-tip="editar" aria-pressed="false" data-ic="pen" hidden></button>
     </div>
     <button class="lib" id="libBtn" aria-label="tu biblioteca" data-tip="tu biblioteca" aria-pressed="false" data-ic="lib"></button>
   </div>
@@ -670,7 +691,7 @@
           <button class="ic2" id="pQueue" title="cola y seguir solo"><span data-ic="qlist"></span><span class="badge" id="pQn" hidden>0</span></button></div>
     </div>
   </div>
-  <div class="ft"><span id="ver">v1.5</span><button class="lnk hrt" id="supBtn" title="apoyar a quienes hacen posible YO-Tengo"><span class="ii" data-ic="heart"></span>apoyar</button><button class="lnk" id="lic">licencia</button><button class="lnk" id="upd" title="actualizar yt-dlp, el programa que baja de youtube y otros sitios">actualizar</button></div>
+  <div class="ft"><span id="ver">v1.5</span><button class="lnk hrt" id="supBtn" title="apoyar a quienes hacen posible YO-Tengo"><span class="ii" data-ic="heart"></span>apoyar</button><button class="lnk" id="lic">licencia</button><button class="lnk" id="upd" data-mod="link" title="actualizar yt-dlp, el programa que baja de youtube y otros sitios">actualizar</button></div>
   <div class="optbg" id="optBg" hidden></div>
   <div class="optp" id="optPanel" hidden>
     <div class="orow"><b>apariencia</b><span class="seg"><button id="thDark" aria-pressed="true">oscuro</button><button id="thLight" aria-pressed="false">claro</button></span></div>
@@ -679,14 +700,14 @@
       <div class="opt"><span>carpetas vinculadas<small>se ven en tu biblioteca donde están: la app no las cambia</small></span><button class="lnk" id="linkAdd">vincular</button></div>
       <div class="lnks" id="linkList"></div>
     </div></div></div>
-    <div class="acc" data-k="fs"><button class="acch" aria-expanded="false"><b>freesound</b><em id="sumFs"></em><i></i></button><div class="accb"><div class="acci">
+    <div class="acc" data-k="fs" data-mod="snd"><button class="acch" aria-expanded="false"><b>freesound</b><em id="sumFs"></em><i></i></button><div class="accb"><div class="acci">
       <div class="fsbox" id="fsBox">
         <div id="fsOff"></div>
         <div class="opt" id="fsOn" hidden><span>conectada<small>tu clave está guardada cifrada en esta compu</small></span><button class="lnk" id="fsOut">desconectar</button></div>
         <div class="err" id="fsErr" hidden></div>
       </div>
     </div></div></div>
-    <div class="orow"><b>recorrido</b><em>5 pasos, un minuto</em><button class="lnk" id="tourAgain">ver</button></div>
+    <div class="orow"><b>recorrido</b><em id="tourN">5 pasos, un minuto</em><button class="lnk" id="tourAgain">ver</button></div>
     <div class="acc" data-k="upd"><button class="acch" aria-expanded="false"><b>actualizaciones</b><em id="sumUpd"></em><i></i></button><div class="accb"><div class="acci">
       <div class="opt"><span>versión instalada<b id="updCur"></b><small id="updSt"></small></span><button class="lnk" id="updChk">buscar</button></div>
       <div class="opt"><span>avisarme<small>al abrir, una vez por día, se fija en github si hay una versión nueva</small></span><button class="sw" id="updAuto" aria-pressed="true" title="avisarme si hay una versión nueva"></button></div>
@@ -716,8 +737,8 @@
     <div class="bpath"><span class="ic" data-ic="folder"></span><span id="bqPath"></span></div>
     <button class="sb bqpick" id="bqPick">cambiar carpeta</button>
     <div class="rws bqrws">
-    <div class="bqtr"><p class="m">adentro, YO-Tengo arma tres carpetas y ordena solo lo que bajás:</p>
-      <div class="tree"><b>Música</b> \ artista \ disco<br><b>Sonidos</b> \ tipo<br><b>Link</b> · lo que bajás con un link</div></div>
+    <div class="bqtr"><p class="m">adentro, YO-Tengo arma sus carpetas y ordena solo lo que bajás:</p>
+      <div class="tree"><b>Música</b> \ artista \ disco<br><b>Sonidos</b> \ tipo<span data-mod="link"><br><b>Link</b> · lo que bajás con un link</span></div></div>
     <div class="rw"><span class="ic" data-ic="home" id="bqIc"></span><div><b id="bqNoteT">queda en tu compu</b><span id="bqNote">no se sube a ningún lado.</span></div></div>
     <div class="rw"><span class="ic" data-ic="link"></span><div><b>¿ya tenés tus carpetas?</b><span>vinculalas desde la biblioteca: se ven donde están, sin copiarlas.</span></div></div>
     <div id="bqOld" hidden class="bqold">
@@ -744,14 +765,14 @@
   </div>
   <div class="drop" id="dropZone" hidden><b>soltá para sumar a tu biblioteca</b><small>mp3 · wav · flac · ogg · m4a · aiff · o una carpeta</small></div>
   <div class="terms" id="iaNote" hidden>
-    <h1>de dónde sale lo que escuchás</h1>
+    <h1 id="iaT">de dónde sale lo que escuchás</h1>
     <div class="rws">
-      <div class="rw"><span class="ic" data-ic="arch"></span><div><b>Internet Archive</b><span>biblioteca digital sin fines de lucro: acceso universal a todo el conocimiento.</span><button class="chipl" data-go="ia">archive.org<span class="ii" data-ic="ext"></span></button></div></div>
-      <div class="rw"><span class="ic" data-ic="wave"></span><div><b>Freesound</b><span>base de datos colaborativa de sonidos con licencias creative commons.</span><button class="chipl" data-go="fs">freesound.org<span class="ii" data-ic="ext"></span></button></div></div>
+      <div class="rw" data-mod="free snd"><span class="ic" data-ic="arch"></span><div><b>Internet Archive</b><span>biblioteca digital sin fines de lucro: acceso universal a todo el conocimiento.</span><button class="chipl" data-go="ia">archive.org<span class="ii" data-ic="ext"></span></button></div></div>
+      <div class="rw" data-mod="snd"><span class="ic" data-ic="wave"></span><div><b>Freesound</b><span>base de datos colaborativa de sonidos con licencias creative commons.</span><button class="chipl" data-go="fs">freesound.org<span class="ii" data-ic="ext"></span></button></div></div>
       <div class="rw"><span class="ic" data-logo></span><div><b>Ni_cO hace YO-Tengo</b><span>gratis, abierta y sin juntar tus datos.</span><button class="chipl" data-go="cafecito" title="para Argentina, con Mercado Pago">cafecito<span class="ii" data-ic="ext"></span></button> <button class="chipl" data-go="kofi" title="para el resto del mundo, con tarjeta">ko-fi<span class="ii" data-ic="ext"></span></button></div></div>
-      <div class="rw"><span class="ic red" data-ic="heart"></span><div><b>los tres viven de apoyos</b><span>si te sirve, tocá "apoyar", abajo.</span></div></div>
+      <div class="rw"><span class="ic red" data-ic="heart"></span><div><b id="iaLive">los tres viven de apoyos</b><span>si te sirve, tocá "apoyar", abajo.</span></div></div>
     </div>
-    <p class="m sm">YO-Tengo no tiene relación con internet archive ni con freesound.</p>
+    <p class="m sm" data-mod="free snd">YO-Tengo no tiene relación con internet archive ni con freesound.</p>
     <div style="flex:1"></div>
     <button class="main" id="iaGo">seguir</button>
     <div class="dots" data-step="iaNote"></div>
@@ -760,7 +781,7 @@
     <!-- 2.1: el logo se arma solo (intro.js); abajo aparecen los textos de a uno -->
     <div class="wstage" id="wiStage">
       <span class="wlogo" id="wiLogo"></span>
-      <div class="wtxs"><h1>YO-Tengo</h1><p class="wtx">música y sonidos libres</p><p class="wtx2">para tus videos, tu material, en tu compu</p></div>
+      <div class="wtxs"><h1>YO-Tengo</h1><p class="wtx" id="wiA">música y sonidos libres</p><p class="wtx2" id="wiB">para tus videos, tu material, en tu compu</p></div>
     </div>
     <button class="main" id="wiGo">ver el recorrido · 1 min</button>
     <button class="sec" id="wiNo">omitir</button>
@@ -770,10 +791,10 @@
   <div class="terms" id="news" hidden>
     <h1 id="newsT">novedades</h1>
     <div class="rws">
-      <div class="rw"><span class="ic" data-ic="folder"></span><div><b>vinculá tus carpetas</b><span>en la biblioteca, "sumar": tu música y tus sonidos se ven donde están, sin copiarlos.</span></div></div>
-      <div class="rw"><span class="ic" data-ic="gear"></span><div><b>opciones más simples</b><span>menos cosas para abrir; el pin viene puesto y fija también la burbuja, y conectar freesound es más fácil.</span></div></div>
-      <div class="rw"><span class="ic" data-ic="down"></span><div><b>se actualiza sola</b><span>cuando hay una versión nueva, te avisa arriba de la ventana.</span></div></div>
-      <div class="rw" id="newsTR"><span class="ic" data-ic="hand"></span><div><b>recorrido nuevo</b><span>más corto y sin textos: un cursor te muestra cómo se usa cada parte.</span></div></div>
+      <div class="rw"><span class="ic" data-ic="pen"></span><div><b>dejá solo lo que usás</b><span>con el lápiz, al lado de las pestañas, sacás música libre, sonidos o link, y las ordenás como quieras.</span></div></div>
+      <div class="rw"><span class="ic" data-ic="plus"></span><div><b>sumalos cuando quieras</b><span>si te falta alguno, aparece un + al lado del lápiz.</span></div></div>
+      <div class="rw"><span class="ic" data-ic="lib"></span><div><b>tus archivos no se tocan</b><span>la biblioteca y lo que ya bajaste siguen estando, uses los módulos que uses.</span></div></div>
+      <div class="rw" id="newsTR"><span class="ic" data-ic="hand"></span><div><b>recorrido</b><span>un cursor te muestra cómo se usa cada parte.</span></div></div>
     </div>
     <div style="flex:1"></div>
     <button class="main" id="newsTour">ver el recorrido · 1 min</button>
@@ -785,8 +806,8 @@
     <h1>apoyar</h1>
     <p class="m">YO-Tengo es gratis y lo va a seguir siendo. si te sirve, ayudá a quienes la hacen posible.</p>
     <div class="rws" style="gap:8px">
-      <div class="scard"><span class="ic" data-ic="arch"></span><div><b>Internet Archive</b><span>de ahí sale la música libre. sin fines de lucro, vive de donaciones.</span></div><button class="sb" data-go="ia_donate">donar<span class="ii" data-ic="ext"></span></button></div>
-      <div class="scard"><span class="ic" data-ic="wave"></span><div><b>Freesound</b><span>de ahí salen muchos sonidos. también vive de donaciones.</span></div><button class="sb" data-go="fs_donate">donar<span class="ii" data-ic="ext"></span></button></div>
+      <div class="scard" data-mod="free snd"><span class="ic" data-ic="arch"></span><div><b>Internet Archive</b><span>de ahí sale la música libre. sin fines de lucro, vive de donaciones.</span></div><button class="sb" data-go="ia_donate">donar<span class="ii" data-ic="ext"></span></button></div>
+      <div class="scard" data-mod="snd"><span class="ic" data-ic="wave"></span><div><b>Freesound</b><span>de ahí salen muchos sonidos. también vive de donaciones.</span></div><button class="sb" data-go="fs_donate">donar<span class="ii" data-ic="ext"></span></button></div>
       <div class="scard me"><span class="ic red" data-ic="heart"></span><div><b>Ni_cO, quien hace YO-Tengo</b><span>cafecito en Argentina, ko-fi en el resto.</span>
         <div class="two"><button class="sb" data-qr="cafecito" aria-expanded="false">cafecito</button><button class="sb" data-qr="kofi" aria-expanded="false">ko-fi</button></div>
         <div class="qr" id="qrBox" hidden><div id="qrPic" role="img"></div><div><span>escaneá con la cámara del teléfono.</span><button class="chipl" id="qrGo" data-go="cafecito">abrir en el navegador<span class="ii" data-ic="ext"></span></button></div></div></div></div>

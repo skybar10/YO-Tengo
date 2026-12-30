@@ -522,9 +522,23 @@ document.head.appendChild(st);
 /* soltar archivos: la ruta la da macOS a Python (ver soltar_archivos); acá no hay nada que pasar */
 window.chrome=window.chrome||{};if(!window.chrome.webview)window.chrome.webview={postMessageWithAdditionalObjects:function(){}};
 /* recorrido: en Mac no se arrastra afuera de la ventana; el paso de sonidos termina al bajar el whoosh */
-try{TOUR[2].t="busca, escucha, guarda, descarga";tDrag=function(d,n,ok){return tWait(1200).then(function(){return ok();});};}catch(e){}
-/* novedades: sin actualizador de la app */
-(function(){var d=document.querySelector('#news .rw [data-ic="down"]');d=d&&d.closest(".rw");if(d)d.style.display="none";})();
+try{tDrag=function(d,n,ok){return tWait(1200).then(function(){return ok();});};}catch(e){}
+try{TOURS.find(function(s){return s.tab==="snd";}).t="busca, escucha, guarda, descarga";}catch(e){}
+/* módulos: en Mac los programas de link vienen adentro de la app, así que se suma y se saca al instante, sin bajar nada */
+try{
+  modAsk=function(k){
+    if(mods.length<2)return;
+    if(k!=="link"){modDel(k);return;}
+    menu($(MOD[k].b),[[null,"sacar link",function(){modDel(k);},{sub:"tus archivos no se tocan. con el + vuelve al instante"}]]);
+  };
+  $("modAdd").onclick=function(){menu($("modAdd"),Object.keys(MOD).filter(function(k){return !hasMod(k);}).map(function(k){
+    return [MOD[k].ic,MOD[k].n,function(){modPut(k);},{sub:MOD[k].d}];}));};
+  /* la tecla de borrar de las Mac es Backspace: editando las pestañas, saca igual que Suprimir */
+  document.addEventListener("keydown",function(e){
+    if(!editing||touring||held||e.key!=="Backspace")return;
+    var b=e.target.closest&&e.target.closest("[role=tab]");if(b){e.preventDefault();modAsk(b.dataset.m);}
+  },true);
+}catch(e){}
 /* versión de prueba: los errores de la página van al registro (queda en esta Mac) */
 var nE=0;function rep(m){if(nE++<30)try{pywebview.api.mac_js_error(String(m).slice(0,800))}catch(e){}}
 window.addEventListener("error",function(e){rep((e.message||"error")+" ("+String(e.filename||"").split("/").pop()+":"+(e.lineno||0)+")"+(e.error&&e.error.stack?"\n"+e.error.stack:""));});
@@ -1050,6 +1064,8 @@ def _watch(self):
             if now == seq:
                 continue
             seq = now
+            if "link" not in self._mods:        # sin el módulo link, el portapapeles no se lee
+                continue
             if not leer_solo(pb):
                 if not avisado:
                     avisado = True
@@ -1180,6 +1196,11 @@ def _adaptar():
     M.YTDLP, M.DENO = BIN / "yt-dlp" / YTDLP_EXE, BIN / "deno"
     M.FFMPEG, M.FFPROBE = M.FFMPEG_DIR / "ffmpeg", M.FFMPEG_DIR / "ffprobe"
     M.LICENSE_FILE = RECURSOS / "LICENCIA.txt"
+    # módulos (2.2): una sola descarga con los tres. Las marcas van en la carpeta de configuración (adentro de la app
+    # no se puede escribir) y los programas de link vienen incluidos: no se bajan (sería el instalador de Windows) ni se borran.
+    M.MOD_DIR = APOYO / "modulos"
+    M.link_files = lambda: True
+    M.link_clean = lambda: True
     M.log, M.explain = log, explain                        # versión de prueba: los errores van al registro
     M.Downloader._work = work
     M.FS_FORM["desc"] = M.FS_FORM["desc"].replace("a free Windows desktop app", "a free desktop app for Windows and Mac")

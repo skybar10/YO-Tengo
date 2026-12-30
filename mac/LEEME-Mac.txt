@@ -42,6 +42,9 @@ AL USARLA
 - La primera vez te pregunta dónde guardar todo. Viene propuesta Música > YO-Tengo.
 - Si la Mac pregunta si YO-Tengo puede usar algo (una carpeta como Descargas o Documentos,
   o la red local), tocá "Permitir".
+- Las pestañas (música libre, sonidos y link) son módulos: dejá solo los que usás. Con el lápiz, al lado
+  de las pestañas, las arrastrás para ordenarlas o las sacás con la ×. Para sumar la que falta, tocá el +.
+  Vuelven al instante y tus archivos no se tocan.
 - La ventana y la burbuja vienen fijadas encima de las demás: para soltarlas, tocá el pin (arriba).
 - La burbuja: con el botón de achicar (arriba) o la tecla Esc, la ventana se vuelve una burbuja
   chiquita, abajo a la derecha. Si copiás un link de un video, se enciende: pasá el mouse por encima
