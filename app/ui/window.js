@@ -44,6 +44,7 @@ const IC={
   heart:S('<path d="M12 19.5s-7.5-4.4-7.5-9.7A4.1 4.1 0 0 1 12 7.4a4.1 4.1 0 0 1 7.5 2.4c0 5.3-7.5 9.7-7.5 9.7z"/>'),
   plus:S('<path d="M12 5v14M5 12h14"/>'),
   check:S('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+  pen:S('<path d="M5 19l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L9 18z"/><path d="M14.5 6.5l3 3"/>'),
   music:S('<path d="M9 17.5V5.5l10.5-2v12"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="17" cy="15.5" r="2.5"/>'),
   wave:S('<path d="M3 12h1.5M7 8.5v7M10.5 5v14M14 8v8M17.5 10v4M21 12h-.5"/>'),
   link:S('<path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 1 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 1 0 5.66 5.66l1-1"/>'),
@@ -99,6 +100,12 @@ document.addEventListener("drop",e=>{
 });
 
 let track=null,frags=[],sel=0,busy=false,cardState="empty",dlCtx=null,tab="free";
+/* módulos (2.2): cuáles están prendidos y, si se está sumando link, en qué anda */
+const MOD={free:{n:"música libre",ic:"music",b:"tabFree",d:"buscá, escuchá y bajá música libre"},
+  snd:{n:"sonidos",ic:"wave",b:"tabSnd",d:"efectos y ambientes para tus videos"},
+  link:{n:"link",ic:"link",b:"tabLink",d:"bajá tu material desde un link"}};
+let mods=Object.keys(MOD),mod={phase:null,p:0};
+const hasMod=k=>mods.includes(k),firstMod=()=>mods[0];
 let pref={fmt:"mp3",lfmt:"mp3",norm:false};   // lo último elegido en el menú de descarga
 const isFrag=()=>$("fragOn").getAttribute("aria-pressed")==="true";
 const fmtLabel=()=>pref.lfmt==="mp3"?(pref.norm?"mp3 320 · normalizado":"mp3 320"):"original";
@@ -111,13 +118,18 @@ window.app={
     auto=s.auto!==false;
     opts=s;paintOpts();iaSeen=!!s.ia_note;upd.cur=s.version;paintUpd();paintLinked(s.linked);
     try{if(sessionStorage.ytToast){toast(sessionStorage.ytToast);delete sessionStorage.ytToast;}}catch(_){}
+    setMods(s);
     newsDue=!!s.news;$("newsT").textContent=`novedades de la ${s.version}`;
-    /* 2.1: el recorrido es nuevo, así que se ofrece también a quien ya vio el anterior */
-    $("newsTour").hidden=$("newsTR").hidden=false;$("newsGo").textContent="omitir";$("newsGo").className="sec";
+    /* el recorrido se ofrece en las novedades solo a quien todavía no lo vio */
+    $("newsTour").hidden=$("newsTR").hidden=!!s.tour_done;$("newsGo").textContent=s.tour_done?"seguir":"omitir";$("newsGo").className=s.tour_done?"main":"sec";
     tourOffer=!!s.tour_offer;if(!s.ia_note)fresh=true;
     steps(s);flow();
-    loadFavs();refresh();renderHome();
+    loadFavs();refresh();if(hasMod("free"))renderHome();
     if(window.sndInit)sndInit(s);if(window.lbInit)lbInit(s);
+    if(s.mod_new&&hasMod(s.mod_new)){showTab(s.mod_new);toast(`listo: ya tenés ${MOD[s.mod_new].n}`);}
+    else if(tab!=="lib"&&tab!==firstMod())showTab(firstMod());
+    if(s.mod_miss)toast("link no se llegó a instalar. probá de nuevo desde el +.");
+    document.body.classList.remove("boot");
   },
   /* botones de la burbuja */
   music(cmd){
@@ -127,7 +139,7 @@ window.app={
     if(cmd==="fav"&&now&&!cur().lib)favTrack(cur());
   },
   shrink(on){document.body.classList.toggle("shrink",!!on);},
-  load(url){if(busy)return;showTab("link");$("url").value=url;onUrlInput();buscar();},
+  load(url){if(busy||!hasMod("link"))return;showTab("link");$("url").value=url;onUrlInput();buscar();},
   ev([name,d]){
     if(name==="done")tipSoon();
     if(dlCtx&&(dlCtx.kind==="ia"||dlCtx.kind==="batch")){iaEvent(name,d);return;}
@@ -243,10 +255,16 @@ const overlay=()=>touring||!$("terms").hidden||!$("iaNote").hidden||!$("news").h
    controles no responden. Todo es simulación: no busca, no baja, no crea archivos ni usa internet.
    Lo que se escribe en los buscadores se borra al salir; el whoosh se genera acá, con Web Audio. */
 const HAND=`<svg viewBox="0 0 24 24" fill="#fff" stroke="#111" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14.6V5a1.5 1.5 0 0 1 3 0v5.2a1.5 1.5 0 0 1 3 0v.8a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.2a5 5 0 0 1-4-2l-2.7-3.7a1.5 1.5 0 0 1 2.4-1.8z"/><path d="M12 10.2v2.3M15 11v2" fill="none"/></svg>`;
-/* pre: los pasos 3 a 5 arrancan en música; el cursor toca la pestaña (o el estante) y recién ahí se marca lo de adentro */
-const TOUR=[
-  {t:"tres pestañas",tab:"free",at:()=>[$("tabFree").parentElement],run:tTabs},
-  {t:"escucha, guarda, descarga y más",tab:"free",demo:()=>$("list"),run:tTrack},
+/* pre: esos pasos arrancan en la primera pestaña; el cursor toca la suya (o el estante) y recién ahí se marca lo de adentro.
+   2.2: solo van los pasos de los módulos que hay, en el orden de las pestañas (con un solo módulo, el de las pestañas no hace falta) */
+let TOUR=[];
+const tourSteps=()=>{
+  const by=k=>TOURS.find(s=>!s.tabs&&s.tab===k),tabs=TOURS.find(s=>s.tabs);
+  return[...(mods.length>1?[{...tabs,tab:firstMod(),t:mods.length>2?"tres pestañas":"dos pestañas"}]:[]),...mods.map(by),by("lib")];
+};
+const TOURS=[
+  {t:"tres pestañas",tabs:true,tab:"free",at:()=>[$("tabFree").parentElement],run:tTabs},
+  {t:"escucha, guarda, descarga y más",tab:"free",pre:"tabFree",word:"música",demo:()=>$("list"),run:tTrack},
   {t:"busca, escucha, guarda, descarga, arrastra",tab:"snd",pre:"tabSnd",word:"sonidos",demo:()=>$("slist"),at:()=>[$("sq").parentElement],run:tSnd},
   {t:"pega un link y descarga",tab:"link",pre:"tabLink",word:"link",demo:()=>$("card"),at:()=>[$("url").parentElement],run:tLink},
   {t:"todos tus archivos en un solo lugar",tab:"lib",pre:"libBtn",word:"biblioteca",demo:()=>$("llist"),at:()=>[$("lbMus").closest(".row"),$("lbQ"),$("lbViews")],run:tLib}
@@ -271,10 +289,10 @@ function tWhoosh(){
 }
 async function tourStart(){tAudio();await ready();api().tour_start();tourRun();}
 function tourRun(){
-  closePop();showOpts(false);$("sup").hidden=true;
+  setEdit(false);closePop();showOpts(false);$("sup").hidden=true;
   document.querySelectorAll("audio").forEach(a=>{if(!a.paused)a.pause();});
   tKeep={sq:$("sq").value,url:$("url").value,lbq:$("lbQ").value};tLit=new Set();
-  touring=true;tStep=0;flow();$("tour").hidden=false;tourShow();
+  TOUR=tourSteps();touring=true;tStep=0;flow();$("tour").hidden=false;tourShow();
 }
 function tourStop(){
   tSeq++;tTimers.forEach(clearTimeout);tTimers=[];tPre=false;
@@ -323,7 +341,7 @@ function tourGo(d){
   tStep=n;tourShow();
 }
 async function tourEnd(done){
-  tourStop();tKeep=null;touring=false;$("tour").hidden=true;showTab("free");flow();
+  tourStop();tKeep=null;touring=false;$("tour").hidden=true;showTab(firstMod());flow();
   if(tAC){try{tAC.close();}catch(_){}tAC=null;}
   toast(done?"listo. el recorrido queda en opciones.":"el recorrido queda en opciones, cuando quieras.");
   await ready();api().tour_end();
@@ -369,12 +387,12 @@ async function tFill(d,ok,txt,end){
   icon(d.get,"have");d.get.classList.add("ok");d.b.textContent=end;return ok();
 }
 function tReset(d,sub){icon(d.pl,"play");d.row.classList.remove("now");icon(d.fav,"add");d.fav.classList.remove("on");icon(d.get,"down");d.get.classList.remove("ok");d.fill.style.width="0";d.b.textContent=sub;}
-/* paso 1: las tres pestañas */
+/* paso 1: las pestañas que hay */
 async function tTabs(seq){
   const ok=()=>seq===tSeq;
   while(ok()){
     tHandHome();await tWait(400);if(!ok())return;
-    for(const [id,w,tb] of [["tabFree","música","free"],["tabSnd","sonidos","snd"],["tabLink","link","link"]]){
+    for(const [id,w,tb] of [["tabFree","música","free"],["tabSnd","sonidos","snd"],["tabLink","link","link"]].filter(x=>hasMod(x[2])).sort((a,b)=>mods.indexOf(a[2])-mods.indexOf(b[2]))){
       if(!await tTouch($(id),w,ok))return;
       showTab(tb);await tWait(950);if(!ok())return;
     }
@@ -386,7 +404,9 @@ async function tTrack(seq){
   const ok=()=>seq===tSeq,sub="artista de ejemplo · 3:12",d=tDemoRow(false,"tema de ejemplo",sub);
   $("tDemo").replaceChildren(d.row);tourPlace();
   while(ok()){
-    tReset(d,sub);tHandHome();await tWait(450);if(!ok())return;
+    tReset(d,sub);
+    if(firstMod()!=="free"){if(!await tPreTab(ok))return;$("tDemo").style.visibility="";}
+    else{tHandHome();await tWait(450);if(!ok())return;}
     if(!await tTouch(d.pl,"escuchar",ok))return;
     icon(d.pl,"pause");d.row.classList.add("now");await tWait(1200);if(!ok())return;
     icon(d.pl,"play");d.row.classList.remove("now");
@@ -413,12 +433,13 @@ function tMenu(anchor,items){
   m.style.left=Math.max(8,Math.min(r.r-mw,W-mw-8))+"px";m.style.top=Math.max(8,(dn+mh>H-8||hitsBox)?r.t-4-mh:dn)+"px";
   return m;
 }
-/* pasos 3 a 5: arranca en música, el cursor toca la pestaña y recién ahí se marca lo de adentro */
+/* pasos con pre: arranca en la primera pestaña, el cursor toca la que va y recién ahí se marca lo de adentro.
+   Si la que va es la primera, no hay nada que tocar */
 async function tPreTab(ok){
   const s=TOUR[tStep];
-  tPre=true;$("tDemo").style.visibility="hidden";showTab("free");tourPlace();
+  tPre=s.tab!==firstMod();$("tDemo").style.visibility="hidden";showTab(firstMod());tourPlace();
   tHandHome();await tWait(400);if(!ok())return false;
-  if(!await tTouch($(s.pre),s.word,ok))return false;
+  if(tPre&&!await tTouch($(s.pre),s.word,ok))return false;
   tGoTab(s.tab);tPre=false;tourPlace();await tWait(500);return ok();
 }
 /* agarra el archivo de los puntitos y lo lleva afuera, a "tu editor" (entra desde el borde derecho, como una ventana
@@ -572,6 +593,112 @@ $("lic").onclick=async()=>{await ready();api().open_license();};
 $("openFolder").onclick=async()=>{await ready();api().open_folder();};
 $("statOpen").onclick=async()=>{await ready();api().open_folder("music");};
 
+/* ---------------------------------------------------------------- módulos (2.2)
+   "+" (al final de las pestañas) lista los que faltan; el lápiz edita: arrastrar para ordenar, × para sacar.
+   mods está en el orden de las pestañas. Lo que depende de un módulo lleva data-mod en el html.
+   Música y sonidos aparecen al instante; link baja sus programas. */
+const LINK_MB="unos 93 MB";
+function setMods(r){
+  if(r.mod)mod=r.mod;
+  const m=(r.mods||[]).filter(k=>MOD[k]);if(m.length)mods=m;
+  paintMods();paintUpd();
+}
+function paintMods(){
+  for(const k in MOD)$(MOD[k].b).hidden=!hasMod(k);
+  const seen=[...document.querySelectorAll(".tabs [role=tab]:not([hidden])")].map(b=>b.dataset.m);
+  if(seen.join()!==mods.join())mods.forEach(k=>$("modAdd").before($(MOD[k].b)));   // solo si cambió (moverlas quita el foco)
+  if(mods.length<2)editing=false;
+  $("modAdd").hidden=editing||mods.length>=Object.keys(MOD).length;$("modEdit").hidden=mods.length<2;
+  document.querySelectorAll("[data-mod]").forEach(e=>{e.hidden=!e.dataset.mod.split(" ").some(hasMod);});
+  const f=hasMod("free"),s=hasMod("snd"),l=hasMod("link"),n=tourSteps().length;
+  $("wiA").textContent=f&&s?"música y sonidos libres":f?"música libre":s?"sonidos libres":"tu propio material";
+  $("wiB").textContent=f||s?(l?"para tus videos, tu material, en tu compu":"para tus videos, en tu compu"):"ordenado, en tu compu";
+  $("iaT").textContent=f||s?"de dónde sale lo que escuchás":"quién hace YO-Tengo";
+  $("iaLive").textContent=s?"los tres viven de apoyos":f?"los dos viven de apoyos":"vive de tu apoyo";
+  $("tourN").textContent=n>3?`${n} pasos, un minuto`:`${n} pasos, medio minuto`;
+  paintEdit();
+}
+const modGet=()=>["get","wait","install"].includes(mod.phase);
+const modDoing=()=>mod.phase==="get"?`bajando… ${mod.p||0}%`:mod.phase==="wait"?"espera a que termine tu descarga":"instalando…";
+/* editar las pestañas */
+let editing=false,held=null;
+const TABS=$("modEdit").parentElement;
+for(const k in MOD){const b=$(MOD[k].b),x=el("span","rm");x.innerHTML=IC.x;x.title=`sacar ${MOD[k].n}`;b.dataset.m=k;b.append(x);}
+function paintEdit(){
+  TABS.classList.toggle("edit",editing);
+  const e=$("modEdit");icon(e,editing?"check":"pen");e.setAttribute("aria-pressed",editing);
+  e.dataset.tip=editing?"listo":"editar";e.setAttribute("aria-label",editing?"terminar de editar":"editar las pestañas");
+  for(const k in MOD){const n=k==="free"?"música":MOD[k].n;
+    $(MOD[k].b).setAttribute("aria-label",editing?`${n}: flechas para mover, suprimir para sacar`:n);}
+}
+function setEdit(on){if(editing===on)return;tabDrop(false);editing=on&&mods.length>1;closePop();paintMods();}
+$("modEdit").onclick=()=>setEdit(!editing);
+function modAsk(k){
+  if(mods.length<2)return;
+  if(k!=="link"){modDel(k);return;}
+  menu($(MOD[k].b),[[null,"sacar link",()=>modDel(k),{sub:"borra también sus programas (134 MB). si lo querés de nuevo, se vuelven a bajar"}]]);
+}
+async function modOrder(o){mods=o;paintMods();await ready();let r=null;try{r=await api().mod_order(o);}catch(_){}if(r&&r.ok)setMods(r);}
+/* mientras se edita, tocar una pestaña no la abre: solo cuenta la × */
+TABS.addEventListener("click",e=>{
+  const b=e.target.closest("[role=tab]");if(!editing||!b)return;
+  e.preventDefault();e.stopPropagation();
+  if(e.target.closest(".rm"))modAsk(b.dataset.m);
+},true);
+TABS.addEventListener("pointerdown",e=>{
+  const b=e.target.closest("[role=tab]");if(!editing||!b||b.disabled||e.button!==0||e.target.closest(".rm"))return;
+  const v=mods.map(k=>$(MOD[k].b)),i=v.indexOf(b);
+  held={b,v,i,to:i,x:e.clientX,step:v[1].getBoundingClientRect().left-v[0].getBoundingClientRect().left};
+  try{b.setPointerCapture(e.pointerId);}catch(_){}
+  b.classList.add("held");TABS.classList.add("drag");
+});
+TABS.addEventListener("pointermove",e=>{
+  if(!held)return;
+  const h=held,n=h.v.length,dx=Math.max(-h.i*h.step,Math.min((n-1-h.i)*h.step,e.clientX-h.x));
+  h.to=Math.max(0,Math.min(n-1,h.i+Math.round(dx/h.step)));
+  h.b.style.transform=`translateX(${dx}px)`;
+  /* las demás se corren para hacerle lugar */
+  h.v.forEach((t,j)=>{if(t!==h.b)t.style.transform=j>h.i&&j<=h.to?`translateX(${-h.step}px)`:j<h.i&&j>=h.to?`translateX(${h.step}px)`:"";});
+});
+function tabDrop(ok){
+  const h=held;if(!h)return;held=null;
+  TABS.classList.remove("drag");h.b.classList.remove("held");h.v.forEach(t=>{t.style.transform="";});
+  if(ok&&h.to!==h.i)modMove(h.i,h.to);
+}
+function modMove(i,to){const o=[...mods];o.splice(to,0,...o.splice(i,1));modOrder(o);}
+TABS.addEventListener("pointerup",()=>tabDrop(true));
+TABS.addEventListener("pointercancel",()=>tabDrop(false));
+document.addEventListener("pointerdown",e=>{if(editing&&!e.target.closest(".tabs")&&!e.target.closest("#pop"))setEdit(false);},true);
+/* con el teclado: flechas mueven la pestaña, Suprimir la saca, Esc termina (Esc cierra antes un menú abierto) */
+document.addEventListener("keydown",e=>{
+  if(!editing||touring)return;
+  if(e.key==="Escape"){if(!$("pop").hidden)return;e.preventDefault();e.stopImmediatePropagation();setEdit(false);return;}
+  const b=e.target.closest&&e.target.closest("[role=tab]");if(!b||held)return;
+  const i=mods.indexOf(b.dataset.m),d=e.key==="ArrowLeft"?-1:e.key==="ArrowRight"?1:0;
+  if(d&&mods[i+d]){e.preventDefault();modMove(i,i+d);b.focus();}
+  if(e.key==="Delete"){e.preventDefault();modAsk(b.dataset.m);}
+},true);
+$("modAdd").onclick=()=>menu($("modAdd"),Object.keys(MOD).filter(k=>!hasMod(k)).map(k=>
+  [MOD[k].ic,MOD[k].n,()=>modPut(k),k==="link"?{off:modGet(),sub:modGet()?modDoing():`${MOD[k].d}. baja ${LINK_MB} y la app se vuelve a abrir sola`}:{sub:MOD[k].d}]));
+async function modCall(fn,k){await ready();let r=null;try{r=await api()[fn](k);}catch(_){}
+  if(!r||!r.ok)toast((r&&r.msg)||"no se pudo hacer el cambio.");
+  if(r)setMods(r);return !!r&&r.ok;}
+async function modPut(k){
+  if(!await modCall("mod_add",k)||!hasMod(k))return;      // link: sigue en la franja de arriba
+  showOpts(false);if(k==="free"&&!home)renderHome();
+  showTab(k);toast(`listo: ya tenés ${MOD[k].n}`);
+}
+async function modDel(k){
+  if(!await modCall("mod_remove",k)||hasMod(k))return;
+  /* lo que sonaba o estaba cargado de ese módulo se corta; lo de la biblioteca sigue */
+  if(k==="free"&&now&&!cur().lib)player.pause();
+  if(k==="snd"&&window.sndStop)sndStop();
+  if(k==="link"){$("url").value="";onUrlInput();}
+  if(tab===k)showTab(firstMod());
+  toast(k==="link"?"sacaste link. tus archivos siguen en tu biblioteca.":`sacaste ${MOD[k].n}. con el + vuelve al instante.`);
+}
+window.app.mod=s=>{mod=s;paintUpd();};
+
 /* ---------------------------------------------------------------- menús (⋯, biblioteca, descarga) */
 let popFor=null;
 function closePop(){const p=$("pop");if(p.hidden)return;p.hidden=true;p.replaceChildren();
@@ -664,6 +791,7 @@ function dlMenu(anchor,o,go){
 /* ---------------------------------------------------------------- pestañas y biblioteca */
 function showTab(t){
   closePop();
+  if(t!=="lib"&&!hasMod(t))t=firstMod();
   tab=t;$("tabFree").setAttribute("aria-selected",t==="free");$("tabLink").setAttribute("aria-selected",t==="link");$("tabSnd").setAttribute("aria-selected",t==="snd");
   $("libBtn").setAttribute("aria-pressed",t==="lib");
   $("paneFree").hidden=t!=="free";$("paneLink").hidden=t!=="link";$("paneSnd").hidden=t!=="snd";$("paneLib").hidden=t!=="lib";
@@ -676,8 +804,8 @@ function showTab(t){
 $("tabFree").onclick=()=>showTab("free");
 $("tabLink").onclick=()=>showTab("link");
 $("tabSnd").onclick=()=>showTab("snd");
-/* el estante abre tu biblioteca; si ya estás ahí, vuelve a la música */
-$("libBtn").onclick=()=>{if(tab==="lib")showTab("free");else libOpen();};
+/* el estante abre tu biblioteca; si ya estás ahí, vuelve a la primera pestaña */
+$("libBtn").onclick=()=>{if(tab==="lib")showTab(firstMod());else libOpen();};
 async function openFavs(){showTab("free");await loadFavs();if(view!=="favs")go("favs");else renderFavs();}
 
 /* ---------------------------------------------------------------- música: vistas */
@@ -1363,11 +1491,20 @@ function paintUpd(){
   $("updCur").textContent=s.cur;
   $("updSt").textContent=s.phase==="get"?`bajando la ${s.v}… ${s.p}%`:s.phase==="ready"?`la ${s.v} está lista para instalar`:s.v?`la ${s.v} está disponible`:"";
   $("updChk").textContent=s.phase==="ready"?"instalar":again?"actualizar":s.phase==="get"?"bajando…":"buscar";
-  $("updChk").disabled=s.phase==="get";
+  $("updChk").disabled=s.phase==="get"||modGet();
   $("updAuto").setAttribute("aria-pressed",s.auto!==false);
-  const bar=$("updBar");bar.hidden=!(s.banner&&!updHide&&(s.v||s.phase));
+  const bar=$("updBar"),L=(t,fn,m)=>{const b=el("button","lnk"+(m?" m":""),t);b.onclick=fn;return b;};
+  /* sumar link usa la misma franja, y va primero */
+  if(mod.phase){
+    const g=mod.phase==="get",end=()=>modCall("mod_cancel");bar.hidden=false;
+    icon($("updIc"),g?"down":mod.phase==="fail"?"x":"link");
+    $("updT").textContent=g?"bajando link":mod.phase==="wait"?"link está listo: se instala cuando termine tu descarga":mod.phase==="install"?"instalando link… la app se vuelve a abrir sola":"no se pudo sumar link";
+    $("updP").hidden=!g;$("updPi").style.width=`${mod.p||0}%`;$("updPn").textContent=`${mod.p||0}%`;
+    $("updA").replaceChildren(...(mod.phase==="fail"?[L("reintentar",()=>modPut("link")),L("cerrar",end,1)]:mod.phase==="install"?[]:[L("cancelar",end,1)]));
+    return;
+  }
+  bar.hidden=!(s.banner&&!updHide&&(s.v||s.phase));
   if(bar.hidden)return;
-  const L=(t,fn,m)=>{const b=el("button","lnk"+(m?" m":""),t);b.onclick=fn;return b;};
   let ic="up",t=`versión nueva: ${s.v}`,acts=[L("qué trae",updPage),L("actualizar",updGet),L("ahora no",()=>updCall("upd_skip"),1)];
   if(s.phase==="get"){ic="down";t=`bajando la ${s.v}`;acts=[L("cancelar",()=>updCall("upd_cancel"),1)];}
   else if(s.phase==="ready"){ic="check";t=`la ${s.v} está lista`;acts=[L("instalar ahora",updInstall),L("luego",()=>{updHide=true;paintUpd();},1)];}

@@ -101,6 +101,7 @@ function licStart(){
   if(RM()){licFinal();return;}
   const T=i=>i*LI.gap, Tw=T(n-1)+LI.fall+LI.slow+LI.drop+LI.land+150;
   const cap=$("lcCap"),word=$("lcWord");
+  const words=[["free","música"],["snd","sonidos"]].filter(([k])=>hasMod(k)).map(([,w],i)=>[w,Tw+1050*i]);   // según los módulos
   function frame(t){
     const W=st.clientWidth,H=st.clientHeight,cx=W/2-12,zone=Math.max(40,H*.36),floor=H-24;
     let capI=-1,capO=0;
@@ -123,10 +124,10 @@ function licStart(){
       cap.style.top=(zone+48)+"px";}
     cap.style.opacity=capI>=0?capO.toFixed(3):"0";
     /* después: "música" aparece y se va, "sonidos" aparece y se va */
-    const wd=[["música",Tw],["sonidos",Tw+1050]].find(([,w0])=>t>=w0&&t<w0+1000);
+    const wd=words.find(([,w0])=>t>=w0&&t<w0+1000);
     if(wd){const v=t-wd[1];if(word.textContent!==wd[0])word.textContent=wd[0];word.style.opacity=Math.min(c01(v/250),c01((1000-v)/250)).toFixed(3);}
     else word.style.opacity="0";
-    return t>=Tw+2100;
+    return t>=Tw+1050*words.length;
   }
   function tick(now){
     if(s.done)return;if(!s.start)s.start=now;

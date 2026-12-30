@@ -26,6 +26,7 @@ function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className
 
 const bub=$("bub"),circ=$("circ"),pill=$("pill"),pc=$("pc"),pfill=$("pfill");
 let st="idle",info=null,p=0,msg="",open=false,side="r",hoverT=null,collapseT=null,shrinkT=null,backT=null;
+let link=true;   // ¿está el módulo link? (2.2) sin él, la burbuja solo maneja lo que suena
 let music=null,pressing=false,dragging=false;
 const HOVER_MS=150,LEAVE_MS=400,SHRINK_MS=230;
 
@@ -56,13 +57,14 @@ function render(){
     return;
   }
   if(music){pc.replaceChildren(...musicRow());return;}
+  if(!link){pc.replaceChildren(el("span","ptx","no está sonando nada · clic para abrir"));return;}
   pc.replaceChildren(el("span","ptx","copiá un link de un video"),btn("k txt","pegar",null,paste));
 }
 function flash(text){st="msg";msg=text;circ.classList.remove("hot");render();clearTimeout(backT);backT=setTimeout(()=>{if(st==="msg"){st="idle";info=null;render();scheduleCollapse();}},2600);}
 
 /* copiar un link solo enciende la burbuja: la consulta a internet se hace recién al pasar el mouse o tocarla */
 function setLink(url,now){
-  if(st==="dl")return;
+  if(st==="dl"||!link)return;
   clearTimeout(backT);
   info={url,id:null,dur:null,title:"",loading:null,failed:false};st="hot";circ.classList.add("hot");render();
   if(now)lookup();
@@ -94,6 +96,7 @@ async function go(){
 
 window.app={
   clip(url){setLink(url);},
+  link(on){link=!!on;if(!link&&st==="hot"){st="idle";info=null;circ.classList.remove("hot");}render();},
   reset(){st="idle";info=null;open=false;clearTimeout(shrinkT);bub.className="bub "+side;circ.classList.remove("hot","drag");render();},
   hello(){circ.classList.remove("hello");void circ.offsetWidth;circ.classList.add("hello");setTimeout(()=>circ.classList.remove("hello"),1700);},
   side(d){side=d==="l"?"l":"r";bub.classList.toggle("l",side==="l");bub.classList.toggle("r",side==="r");},
@@ -148,9 +151,10 @@ circ.addEventListener("pointerdown",async e=>{
   pressing=false;
   if(r==="click"){open=false;bub.classList.remove("open");}
 });
-document.addEventListener("dragover",e=>{e.preventDefault();expand();});
+document.addEventListener("dragover",e=>{e.preventDefault();if(link)expand();});
 document.addEventListener("drop",e=>{
   e.preventDefault();
+  if(!link)return;
   const t=(e.dataTransfer.getData("text/uri-list")||e.dataTransfer.getData("text/plain")||"").trim().split(/\s+/)[0];
   if(ytId(t))setLink(`https://www.youtube.com/watch?v=${ytId(t)}`,true);else flash("eso no es un link de video.");
 });
