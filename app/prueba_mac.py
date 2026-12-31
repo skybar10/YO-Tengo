@@ -8,6 +8,8 @@
                             se escuche un archivo de la biblioteca (y de una carpeta vinculada), el pin
                             puesto al abrir, la burbuja (Esc, el mouse encima, un link copiado, volver),
                             el recorrido y que la página no pueda irse a otro sitio.
+    YOTENGO_PRUEBA=cerrar   abre la app en otro proceso, la cierra con el botón (y con ⌘Q) y mira que el
+                            programa termine de verdad.
     YOTENGO_PRUEBA=primera  como la primera vez: la bienvenida entera, con clics de mouse de verdad.
 
 YOTENGO_PRUEBA_SALIDA: carpeta donde quedan resultados.json y las fotos. Devuelve 0 si todo lo esencial anduvo."""
@@ -15,6 +17,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -58,11 +61,13 @@ def correr(modo):
     salida = Path(os.environ.get("YOTENGO_PRUEBA_SALIDA") or tempfile.mkdtemp(prefix="yotengo-prueba-"))
     salida.mkdir(parents=True, exist_ok=True)
     r = Resultados(salida)
-    if modo not in ("codigo", "ventana", "primera"):
+    if modo.startswith("cerrar-"):
+        return cerrar_hijo(modo[7:], salida)
+    if modo not in ("codigo", "ventana", "cerrar", "primera"):
         print("modo desconocido:", modo)
         return 2
     pantalla(salida / "pantalla-antes.png")
-    {"codigo": prueba_codigo, "ventana": prueba_ventana, "primera": prueba_primera}[modo](r)
+    {"codigo": prueba_codigo, "ventana": prueba_ventana, "cerrar": prueba_cerrar, "primera": prueba_primera}[modo](r)
     time.sleep(2)
     pantalla(salida / "pantalla-despues.png")       # si macOS pidió algún permiso, el aviso queda a la vista
     return r.cerrar()
@@ -382,6 +387,9 @@ def prueba_ventana(r):
         (base / sub).mkdir(parents=True, exist_ok=True)
     wav = sine(Path(tempfile.mkdtemp()) / "s.wav", 20)
     M.convert(wav, tema, "mp3", False, types.SimpleNamespace(proc=None))
+    sonido = base / L.SOUNDS / "whoosh" / "Sonido ñandú.mp3"
+    sonido.parent.mkdir(parents=True, exist_ok=True)
+    M.convert(wav, sonido, "mp3", False, types.SimpleNamespace(proc=None))
     # 2.1: una carpeta vinculada (queda donde está; la biblioteca la sirve como su segunda carpeta)
     vinc = Path.home() / "Music" / "Mis temas prueba"
     vtema = vinc / "Vinculado ñandú.mp3"
@@ -781,6 +789,36 @@ def prueba_ventana(r):
             time.sleep(2)
             r.check("foto: biblioteca", lambda: foto(api._main, salida / "3-biblioteca.png"))
 
+            def en_pantalla(pestana, vista, titulo, audios):
+                """Como lo hace una persona: la fila se ve en la biblioteca y, con un clic en ▶, suena."""
+                js("document.getElementById('%s').click()" % pestana)
+                fila = ("[...document.querySelectorAll('#llist .it')].find(r=>r.title.normalize()===%s.normalize())" % json.dumps(titulo))
+                q, t = None, time.monotonic()
+                while not q and time.monotonic() - t < 10:
+                    time.sleep(0.5)
+                    js("[...document.querySelectorAll('#lbViews button')].find(b=>b.textContent===%s).click()" % json.dumps(vista))
+                    q = js("(()=>{const r=%s;if(!r)return null;const q=r.querySelector('.pl').getBoundingClientRect();"
+                           "return [q.left+q.width/2,q.top+q.height/2]})()" % fila)
+                if not q:
+                    return False, {"no está la fila": titulo, "se ve": js("document.getElementById('llist').textContent.slice(0,300)")}
+                foto(api._main, salida / f"3-biblioteca-{pestana}.png")
+                clic(api._main, *q)
+                estado, t = None, time.monotonic()
+                while time.monotonic() - t < 12:
+                    estado = js("%s.map(i=>document.getElementById(i)).filter(a=>!a.paused).map(a=>[a.id,a.currentTime,a.src.slice(0,22)])"
+                                % json.dumps(audios))
+                    if estado and estado[0][1] > 0.3:
+                        break
+                    time.sleep(0.3)
+                js("%s.forEach(i=>document.getElementById(i).pause())" % json.dumps(audios))
+                return bool(estado) and estado[0][1] > 0.3, estado
+            r.check("biblioteca: la música se ve en la lista y suena con un clic",
+                    lambda: en_pantalla("lbMus", "todo", "Tema ñandú", ["player", "player2"]))
+            r.check("biblioteca: la música de una carpeta vinculada se ve y suena con un clic",
+                    lambda: en_pantalla("lbMus", "todo", "Vinculado ñandú", ["player", "player2"]))
+            r.check("biblioteca: los sonidos se ven en la lista y suenan con un clic",
+                    lambda: en_pantalla("lbSnd", "todo", "Sonido ñandú", ["splayer"]))
+
             def no_navega():
                 js("location.href='https://example.com/'")
                 time.sleep(2.5)
@@ -868,6 +906,82 @@ def prueba_ventana(r):
         t = json.loads(M.CFG_FILE.read_text(encoding="utf-8")).get("size")
         return t is None or (t[0] >= M.WIN_MIN[0] and t[1] >= M.WIN_MIN[1]), t
     r.check("cerrada desde la burbuja, el tamaño guardado de la ventana sigue bien", tam_guardado)
+
+
+CIERRES = {                                # nombre -> (qué prueba, esencial)
+    "boton": ("cerrar con el botón: el programa termina", True),
+    "burbuja": ("cerrar con el botón después de usar la burbuja: el programa termina", True),
+    "ocupada": ("cerrar con el botón con otras llamadas en curso: el programa termina", True),
+    "menu": ("salir desde el menú (⌘Q): el programa termina", True),
+    "viejo": ("cómo cerraba la 2.1.0 prueba 1 (solo informa: ¿se trababa?)", False),
+}
+
+
+def prueba_cerrar(r):
+    """Cada caso abre la app en otro proceso, por el mismo camino que la app de verdad, y mide cuánto tarda en terminar."""
+    P.preparar_bin()
+    base = Path.home() / "Music" / "YO-Tengo-prueba"
+    base.mkdir(parents=True, exist_ok=True)
+    M.CFG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    cfg = json.dumps({"terms": M.TERMS, "base": str(base), "ia_note": True, "tour": "done", "seen_ver": M.VERSION,
+                      "tip_seen": True, "mac_aviso": True})
+    prog = [sys.executable] if P.FROZEN else [sys.executable, str(Path(__file__).with_name("main_mac.py"))]
+
+    def caso(k):
+        M.CFG_FILE.write_text(cfg, encoding="utf-8")
+        marca = r.salida / f"cerrar-{k}.txt"
+        marca.unlink(missing_ok=True)
+        env = dict(os.environ, YOTENGO_PRUEBA=f"cerrar-{k}", YOTENGO_PRUEBA_SALIDA=str(r.salida), PYINSTALLER_RESET_ENVIRONMENT="1")
+        p = subprocess.Popen(prog, env=env, stdin=subprocess.DEVNULL)
+        try:
+            t0 = time.monotonic()
+            while not marca.exists() and p.poll() is None and time.monotonic() - t0 < 60:
+                time.sleep(0.1)
+            if not marca.exists():
+                return False, f"no llegó a tocar cerrar (código {p.poll()})"
+            t0 = time.monotonic()
+            try:
+                rc = p.wait(20)
+            except subprocess.TimeoutExpired:
+                return False, "TRABADA: 20 s después de cerrar, el programa seguía abierto"
+            seg = round(time.monotonic() - t0, 1)
+            forzada = "no terminó de cerrarse" in "\n".join(P.R.ultimas(400).split("── abrió")[-1:])
+            return rc == 0 and seg < P.ESPERA_CIERRE and not forzada, {"segundos": seg, "código": rc, "hubo que forzarla": forzada}
+        finally:
+            if p.poll() is None:
+                p.kill()
+                p.wait(10)
+    for k, (nombre, esencial) in CIERRES.items():
+        r.check(nombre, lambda k=k: caso(k), esencial=esencial)
+
+
+def cerrar_hijo(k, salida):
+    """El proceso que se abre y se cierra (ver prueba_cerrar)."""
+    def despues(api):
+        t0 = time.monotonic()
+        while not api._page and time.monotonic() - t0 < 50:
+            time.sleep(0.2)
+        time.sleep(2)
+        js = api._main.evaluate_js
+        if k == "burbuja":
+            api.to_bubble()
+            api._bub_ready.wait(15)
+            time.sleep(1.5)
+            api.to_window()
+            time.sleep(1.5)
+        (salida / f"cerrar-{k}.txt").write_text("se tocó cerrar", encoding="utf-8")
+        if k == "menu":
+            import AppKit
+            from PyObjCTools import AppHelper
+            AppHelper.callAfter(lambda: AppKit.NSApp.terminate_(None))
+            return
+        antes = "for(let i=0;i<30;i++)pywebview.api.state();" if k == "ocupada" else ""
+        js(antes + "document.getElementById('wClose').click()")
+    if k == "viejo":
+        P.M.Api.close = lambda self: self._quit()
+        P.arrancar(despues)
+        return 0
+    P.salir_al_cerrar(despues)
 
 
 def prueba_primera(r):

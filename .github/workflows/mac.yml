@@ -86,6 +86,9 @@ jobs:
       - name: Prueba de la app armada, con ventana
         run: YOTENGO_PRUEBA=ventana YOTENGO_PRUEBA_SALIDA="$GITHUB_WORKSPACE/out/pruebas/ventana" dist/YO-Tengo.app/Contents/MacOS/YoTengo
 
+      - name: Prueba de la app armada, cerrarla
+        run: YOTENGO_PRUEBA=cerrar YOTENGO_PRUEBA_SALIDA="$GITHUB_WORKSPACE/out/pruebas/cerrar" dist/YO-Tengo.app/Contents/MacOS/YoTengo
+
       - name: Prueba de la app armada, como la primera vez
         run: YOTENGO_PRUEBA=primera YOTENGO_PRUEBA_SALIDA="$GITHUB_WORKSPACE/out/pruebas/primera" dist/YO-Tengo.app/Contents/MacOS/YoTengo
 

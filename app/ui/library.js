@@ -2,7 +2,8 @@
 /* Biblioteca: todo lo que tenés en la compu, ordenado. Música por artista y género; sonidos por tipo.
    Igual que en window.js: lo que viene de afuera (nombres, artistas) se muestra con textContent;
    innerHTML solo con los dibujos fijos. De la página a Python solo viajan números de archivo, nunca rutas. */
-const LB_SRC=/^https:\/\/lib\d+\.yotengo\.example\//;
+/* de dónde se escuchan tus archivos: en Windows, la carpeta virtual de la ventana; en Mac, el servidor de la app, solo en esta compu */
+const LB_SRC=/^(https:\/\/lib\d+\.yotengo\.example\/|http:\/\/127\.0\.0\.1:\d+\/[\w-]{32}\/\d+\/)/;
 const LB_NOART="sin artista",LB_NOTYPE="sin clasificar";
 let lbKind="music",lbView="artists",lbSel=null,lbBackTo=null,lbData={music:null,snd:null},lbLoading=false,lbSavedAl=null;
 

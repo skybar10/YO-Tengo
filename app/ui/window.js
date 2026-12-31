@@ -1100,7 +1100,7 @@ let player=$("player"),nextP=$("player2");
 let now=null,ctx=null,auto=true,loading=false,failStreak=0,watchT=null;   // now: lo que suena {al, n}; ctx: el disco del que viene
 const cur=()=>now&&now.al.tracks[now.n];
 const isNowT=t=>!!now&&cur().iid===t.iid&&cur().key===t.key;
-const SRC_OK=/^https:\/\/(([a-z0-9-]+\.)*archive\.org|lib\d+\.yotengo\.example)\//;
+const SRC_OK=/^(https:\/\/(([a-z0-9-]+\.)*archive\.org|lib\d+\.yotengo\.example)\/|http:\/\/127\.0\.0\.1:\d+\/[\w-]{32}\/\d+\/)/;
 /* lo que sigue: primero la cola, después el disco; los temas rotos se saltean */
 function nextOf(){
   while(queue.length){const q=queue[0];if(!q.al.tracks[q.n]||q.al.tracks[q.n].broken){queue.shift();continue;}return{al:q.al,n:q.n,q:true};}

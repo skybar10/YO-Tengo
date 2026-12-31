@@ -1185,6 +1185,41 @@ def blindar(permitidas):
     cocoa.BrowserView.BrowserDelegate = YTDelegado
 
 
+# ---------------------------------------------------------------- cerrar
+# El botón de cerrar es una llamada de la página: pywebview la atiende en un hilo aparte y, al terminar,
+# le devuelve la respuesta a la página. Si la ventana ya no está, ese hilo espera para siempre y Python no
+# termina: la ventana se va, pero la app queda trabada en el Dock. Por eso se cierra un momento después
+# de contestar y, cerrada la ventana, el programa termina aunque haya quedado algún hilo esperando.
+ESPERA_CIERRE = 6                    # segundos: si la ventana no terminó de cerrarse, se termina igual
+_cierre = {"forzar": False}          # lo prende salir_al_cerrar() (en las pruebas, la app sigue después de cerrar)
+_on_closing_main = M.Api._on_closing
+
+
+def close(self):
+    threading.Timer(0.3, self._quit).start()
+
+
+def _on_closing(self):
+    if _cierre["forzar"] and not self._quitting:
+        def tope_cierre():
+            time.sleep(ESPERA_CIERRE)
+            R.anotar("cerrar: la ventana no terminó de cerrarse; se termina igual")
+            os._exit(0)
+        threading.Thread(target=tope_cierre, daemon=True).start()
+    _on_closing_main(self)
+
+
+def salir_al_cerrar(despues=None):
+    """La app de verdad: abre, y al cerrar la ventana termina el programa."""
+    _cierre["forzar"] = True
+    arrancar(despues)
+    fin = time.monotonic() + 1.5         # lo que esté guardando algo tiene un momento para terminar
+    for h in threading.enumerate():
+        if h is not threading.current_thread() and not h.daemon:
+            h.join(max(0, fin - time.monotonic()))
+    os._exit(0)
+
+
 # ---------------------------------------------------------------- adaptar main.py
 def _adaptar():
     os.startfile = abrir                                   # open_folder y open_license (main.py) lo usan
@@ -1222,6 +1257,7 @@ def _adaptar():
     for name in ("to_bubble", "_on_bub_loaded", "_show_bubble", "_place", "bub_open", "bub_inside", "bub_press",
                  "to_window", "_anchor", "_shrink", "_unshrink", "_on_minimized", "_watch", "_bub_xy", "_raton"):
         setattr(A, name, globals()[name])                  # la burbuja (ver "la burbuja", arriba)
+    A.close, A._on_closing = close, _on_closing            # ver "cerrar", arriba
     A.drag_out = lambda self, kind, iid=None, key=None: False
     A.win_resize = lambda self, edge: None
     A.lib_show = lib_show

@@ -3,7 +3,7 @@
    Igual que en window.js: lo que viene de afuera se muestra con textContent; innerHTML solo con dibujos fijos. */
 const sp=$("splayer");
 const S_TYPES=["impactos","ambientes","whoosh","foley","interfaz","naturaleza","voces","notas sueltas","loops"];
-const S_SRC=/^https:\/\/(([a-z0-9-]+\.)*archive\.org|cdn\.freesound\.org|freesound\.org|lib\d+\.yotengo\.example)\//;
+const S_SRC=/^(https:\/\/(([a-z0-9-]+\.)*archive\.org|cdn\.freesound\.org|freesound\.org|lib\d+\.yotengo\.example)\/|http:\/\/127\.0\.0\.1:\d+\/[\w-]{32}\/\d+\/)/;
 let sKind="",comOk=true,sFs=false,sItems=[],sView="hint",sBackTo="hint",sPack=null,sFavs=[],sNow=null,sNowRow=null;
 let sSrc=["fs","ia"],sHome=null,sHomeItems=[];
 const sFavKeys=new Set();

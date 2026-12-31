@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """YO-Tengo para Mac: arranca la app. Todo lo propio de Mac está en plataforma_mac.py.
 
-YOTENGO_PRUEBA=codigo|ventana corre las pruebas de prueba_mac.py en vez de la app (las usa GitHub Actions)."""
+YOTENGO_PRUEBA=codigo|ventana|cerrar|primera corre las pruebas de prueba_mac.py en vez de la app (las usa GitHub Actions)."""
 import os
 import sys
 
@@ -19,4 +19,4 @@ if __name__ == "__main__":
     if os.environ.get("YOTENGO_PRUEBA"):
         import prueba_mac
         sys.exit(prueba_mac.correr(os.environ["YOTENGO_PRUEBA"]))
-    plataforma_mac.arrancar()
+    plataforma_mac.salir_al_cerrar()
