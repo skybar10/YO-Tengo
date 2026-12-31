@@ -14,9 +14,9 @@ La app completa. Siempre baja la última versión. Windows 10 y 11.
 
 Los módulos se suman a la misma app: podés instalar otro después, o agregarlo desde adentro con el botón **+**.
 
-### [⬇ Descargar para Mac (versión de prueba)](https://github.com/skybar10/YO-Tengo/releases/download/mac-2.1.0-prueba1/YO-Tengo-mac.dmg)
+### [⬇ Descargar para Mac (versión de prueba)](https://github.com/skybar10/YO-Tengo/releases/download/mac-2.2.0-prueba1/YO-Tengo-mac.dmg)
 
-Versión 2.1.0 para Mac con chip Apple (M1, M2, M3, M4…) y macOS 12 o más nuevo. Todavía es una prueba: [cómo instalarla y qué tiene](https://github.com/skybar10/YO-Tengo/releases/tag/mac-2.1.0-prueba1).
+Versión 2.2.0 para Mac con chip Apple (M1, M2, M3, M4…) y macOS 12 o más nuevo. Todavía es una prueba: [cómo instalarla y qué tiene](https://github.com/skybar10/YO-Tengo/releases/tag/mac-2.2.0-prueba1).
 
 App de escritorio para Windows 10 y 11. Gratis, sin cuentas, sin publicidad y sin estadísticas. Creada por **Ni_cO**.
 
